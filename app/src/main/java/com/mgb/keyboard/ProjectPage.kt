@@ -1,6 +1,7 @@
 package com.mgb.keyboard
 
 import android.app.Dialog
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Typeface
@@ -17,6 +18,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.mgb.keyboard.typing.AppTokens
+import com.mgb.keyboard.typing.FixNames
+import com.mgb.keyboard.typing.NovelBook
 
 /**
  * v0.63.0 (PROJECT 2): the Project screen in the MAIN APP (same place as "Find & Replace sets"). It edits exactly the same projects as the
@@ -170,12 +173,30 @@ object ProjectPage {
             top.addView(del, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             body.addView(top)
 
+            // v0.68.2: Rename (same ProjectStore.rename as the keyboard: terms, Keep as is, place in the list and the active project follow)
+            val renRow = LinearLayout(ctx)
+            renRow.orientation = LinearLayout.HORIZONTAL
+            val renBox = box("Project name", name, false)
+            renRow.addView(renBox, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f))
+            val renMsg = label("", dim)
+            renRow.addView(act("Rename") {
+                val r = ProjectStore.rename(prefs, name, renBox.text.toString())
+                if (r.startsWith("Renamed")) {
+                    toast(r)
+                    val clean = NovelBook.cleanName(renBox.text.toString())
+                    showProject(ProjectStore.names(prefs).firstOrNull { it.equals(clean, true) } ?: name, tab, "", "")
+                } else { renMsg.text = r; renMsg.setTextColor(warn) }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            body.addView(renRow)
+            body.addView(renMsg)
+
             val rows = ProjectStore.rows(prefs, name)
             val keep = ProjectStore.keep(prefs, name)
             val tabs = LinearLayout(ctx)
             tabs.orientation = LinearLayout.HORIZONTAL
             tabs.addView(act((if (tab == 1) "\u25CF " else "") + "Terms  " + rows.size) { showProject(name, 1, "", "") }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             tabs.addView(act((if (tab == 2) "\u25CF " else "") + "Keep as is  " + keep.size) { showProject(name, 2, "", "") }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            tabs.addView(act((if (tab == 3) "\u25CF " else "") + "Fix text") { showProject(name, 3, "", "") }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))   // v0.68.2
             body.addView(tabs)
 
             if (tab == 1) {
@@ -242,6 +263,52 @@ object ProjectPage {
                     override fun afterTextChanged(s: Editable?) { delAsk = ""; fill() }
                 })
                 fill()
+            } else if (tab == 3) {
+                // ---- Fix text (v0.68.2): paste a text, see how many places the project would fix, Fix, Copy. Same smart fix as Replace > Fix in the keyboard.
+                body.addView(label("Paste a chapter or any text and tap Fix: every term of this project is applied (Keep as is names are never changed). Then Copy the result. Nothing is saved.", dim))
+                val tBox = box("Paste your text here", boxText, true)
+                tBox.minLines = 6
+                tBox.gravity = Gravity.TOP or Gravity.START
+                body.addView(tBox)
+                val status = label("", dim)
+                var before: String? = null
+                fun recount() {
+                    val t = tBox.text.toString()
+                    status.setTextColor(dim)
+                    status.text = if (rows.isEmpty()) "No terms in this project yet (see the Terms tab)." else if (t.isEmpty()) "" else if (t.length > 30000) "Long text: the count is skipped, Fix still works." else {
+                        val h = try { FixNames.scan(t, rows, null, keep, null, null).hits } catch (_: Throwable) { 0 }
+                        if (h > 0) h.toString() + " to fix" else "Nothing to fix"
+                    }
+                }
+                tBox.addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { }
+                    override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { }
+                    override fun afterTextChanged(s: Editable?) { recount() }
+                })
+                val r1 = LinearLayout(ctx)
+                r1.orientation = LinearLayout.HORIZONTAL
+                r1.addView(act("Paste") { tBox.setText(clipText()) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                r1.addView(act("Fix") {
+                    val t = tBox.text.toString()
+                    val r = ProjectStore.fixText(prefs, name, t)
+                    if (r.second > 0) { before = t; tBox.setText(r.first); status.setTextColor(dim); status.text = "Fixed " + r.second + ". Tap Undo to go back." }
+                    else { status.setTextColor(dim); status.text = if (rows.isEmpty()) "No terms in this project yet." else "Nothing to fix" }
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                r1.addView(act("Undo") { val b = before; if (b != null) { before = null; tBox.setText(b) } }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                body.addView(r1)
+                val r2 = LinearLayout(ctx)
+                r2.orientation = LinearLayout.HORIZONTAL
+                r2.addView(act("Copy result") {
+                    try {
+                        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("text", tBox.text.toString()))
+                        toast("Copied")
+                    } catch (_: Throwable) { toast("Could not copy") }
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                r2.addView(act("Clear") { before = null; tBox.setText("") }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                body.addView(r2)
+                body.addView(status)
+                recount()
             } else {
                 // ---- Keep as is
                 body.addView(label("Names Replace never changes, even when a term matches part of them.", dim))

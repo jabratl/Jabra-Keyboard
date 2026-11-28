@@ -1,3 +1,36 @@
+v0.68.2 - NEW: main app > Replace projects page gets Rename and a "Fix text" tab (same project features as the keyboard)
+- WHY: the owner asked to bring the Replace tool's Project features to the main app too. The app page (v0.63.0) had projects, terms, Keep as is, Whole words, Paste list, Search, Make active, Delete. It was missing what the keyboard got later: Rename (v0.67.0) and Fix (v0.66.0).
+- WHAT (main app > Replace projects > open a project): (1) [Rename]: a name box under Make active / Delete. Same ProjectStore.rename as the keyboard: terms, Keep as is, place in the list and the active-project pref follow; a name that exists or a bad name shows the problem in red. (2) New third tab [Fix text]: paste a chapter (or [Paste] the clipboard), the page shows "N to fix", [Fix] applies EVERY term of the project (smart fix: whole words switch, keep case, smart matching, Keep as is names never changed = the same engine settings as Replace > Fix), [Undo], [Copy result], [Clear]. Nothing is stored. Bangla works because the phone's normal keyboard is used.
+- Old things NOT changed: all other buttons of the page, ProjectStore functions, the keyboard's Project screen. No new permission.
+- LIMITS: the count is skipped for text over 30000 characters (Fix still works). "Hold a project in the list" and the Field text highlight card exist only in the keyboard (they need the field / a hold menu); the app page has Rename inside the project instead.
+- Code: PATCH ProjectPage.kt, ProjectStore.kt (new fixText), app/build.gradle.kts (0.68.2), CHANGELOG, HANDOFF. This zip also contains all v0.68.0 / v0.68.1 files (use THIS zip).
+- NOT tested: Kotlin NOT compiled, phone NOT tested. If GitHub is red look at ProjectPage.kt (the Fix text tab) and ProjectStore.fixText.
+- Rollback: restore ProjectPage.kt and ProjectStore.kt from v0.67.0.
+
+v0.68.1 - NEW (MAINKB 2): Recent / Pinned list, Sel and MULTI-SELECT paste for Replace > Find / With
+- WHY: in v0.68.0 the strip of the main keyboard had only [Paste]; the Recent / Pinned list and [Sel] of the small keyboard were missing, and the list could paste only one clip at a time.
+- WHAT: (1) Strip: [Find|With] [text] [Paste] [v] [Sel] [Clear] [Done]. [v] or HOLD Paste = the Recent / Pinned list; [Sel] = the text selected in the app's field goes into the line. After you pick (or tap Back) you are back on the main keyboard, cursor kept.
+  (2) NEW in the Recent / Pinned list (small and main keyboard): chip [Select]. ON = tap clips to tick them (tick mark shows, the list keeps its place), then [Paste N selected] puts them in, in the order ticked, separated by new lines. [None] clears the ticks. OFF (default) = tap = paste one clip, as before.
+- Old things NOT changed: PasteKit.picker has only OPTIONAL new parameters (the clip Edit screen that also uses it is untouched). No storage, no permission.
+- LIMITS: the ticked clips are joined with a new line (a Find with several lines needs the new-line option). Ticks are kept only while the list is open.
+- Code: PATCH PasteKit.kt, ReplacePanel.kt (pickDone, pickBackOnly, mkOpenPicker, strip), app/build.gradle.kts (0.68.1), CHANGELOG, HANDOFF. This zip also contains all v0.68.0 files (use THIS zip, not the older one).
+- NOT tested: Kotlin NOT compiled, phone NOT tested. If GitHub is red look at PasteKit.kt (the new picker lambdas) and ReplacePanel.kt (search "v0.68.1").
+- Rollback: restore PasteKit.kt from v0.67.0 and remove the lines marked "v0.68.1" in ReplacePanel.kt.
+
+v0.68.0 - NEW (MAINKB): Replace > Find / With is typed with the MAIN keyboard, the floating preview stays and updates while you type
+- WHY: the owner wanted: tap Find / With in the Replace tool = the normal (main) keyboard comes in place of the small keyboard, the floating window keeps showing the preview + match count while typing, and Done / Back brings everything back as before. Find / With stay the Replace tool's OWN fields (the app's text field is never changed by typing).
+- WHAT (Replace panel, tap the Find or With line):
+  1) The Replace panel is replaced by the normal letters keyboard (English / Avro / Probhat, the 123 and symbol pages also work) with a thin strip on top: [Find|With] [typed text with cursor] [Paste] [Clear] [Done].
+  2) Every key goes to Find / With, NOT to the app: letters, space, symbols, Backspace (hold = word), Avro words (shown in the strip while you type), toolbar Paste. Enter on Find = go to With, Enter on With = Done. The toolbar Select all / Copy / Cut do nothing in this mode, so the app's text is never touched.
+  3) The floating preview window (switch "Floating preview window" on the "?" page, as before) stays on screen and is updated about 0.12 s after each key: count, Before / After / Changes, [<] [>] and [Replace this] work. [Replace this] first goes back to the panel, then replaces. Minimize / close of the window do not leave the typing.
+  4) Done (or Enter on With) = back to the Replace panel exactly as before; the window is then in the normal panel mode. Back / keyboard hidden / another panel opened (clipboard, emoji ...) = the typing mode ends, Find / With text stays in memory.
+  5) Switch: "?" page > "Main keyboard for Find / With" (pref rp_mainkb, default ON). OFF = the old small keyboard inside the panel. Password field, a problem with the window or any exception = the small keyboard automatically.
+- LIMITS (honest): the regex helper keys and the \n / \t keys of the small keyboard are not on the main keyboard (use the switch OFF when you need them). Without the Floating preview window switch there is no preview while typing (only the strip). The window may cover the app's text field (same as before, not tested above the keyboard).
+- Old things NOT changed: the small keyboard (typing code 1 / 2), Fix names / Project / rename boxes (codes 12-16) still use the small keyboard; Replace engine, Undo, prefs and storage keys untouched. No new permission.
+- Code: NEW ReplaceMainKb.kt (bridge). PATCH ReplacePanel.kt (startTyping hook, mk* functions, strip, switch chip; search "v0.68.0"), MgbIme.kt (hooks in typeText, doEnter, editAction, renderWord, commitWord, onBackspace, onBackspaceWord, showLetters, showPanel, onFinishInputView, onWindowHidden; search "v0.68.0"), app/build.gradle.kts (0.68.0).
+- NOT tested: Kotlin NOT compiled (no kotlinc / Android SDK here), phone NOT tested. If GitHub Actions is red, open the red lines of the Kotlin step: the new places are ReplaceMainKb.kt, ReplacePanel.kt (mk*) and MgbIme.kt (rpKbBack, showLetters).
+- Rollback: switch OFF (no code change), or delete ReplaceMainKb.kt and the lines marked "v0.68.0", restore build.gradle.kts to 0.67.0.
+
 v0.67.0 - NEW: hold a project in the Replace > Project list = Rename / Delete
 - WHY: the owner wanted to delete a project from the list (not only the active one) and to rename a project.
 - WHAT (Replace > Project > tap the project name to open the list):

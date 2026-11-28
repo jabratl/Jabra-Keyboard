@@ -52,6 +52,23 @@ object ProjectStore {
         ReplaceProtect.parse(p.str(NovelBook.neverKey(project), ""))
     } catch (_: Throwable) { ArrayList<String>() }
 
+    /**
+     * v0.68.2: the SAME smart fix as Replace > Fix with project in the keyboard, but on a given text (used by the main app page, tab \"Fix text\").
+     * Every term of [project] is applied (whole words switch, keep case, smart matching, Keep as is names never changed).
+     * Returns (new text, number of replacements). Any problem or nothing to do = (text, 0). Nothing is stored.
+     */
+    fun fixText(p: JabraPrefs, project: String, text: String): Pair<String, Int> = try {
+        val rows = rows(p, project)
+        if (rows.isEmpty() || text.isEmpty()) Pair(text, 0) else {
+            val o = ReplaceEngine.Opt()
+            o.mode = if (wholeWord(p)) ReplaceEngine.MODE_WORD else ReplaceEngine.MODE_TEXT
+            o.list = false; o.keepCase = true; o.smart = true; o.matchCase = false
+            o.protect = ArrayList<String>(keep(p, project))
+            val rr = ReplaceRules.run(text, FixNames.activeRules(rows, null), o)
+            if (rr.changed > 0 && rr.out != text) Pair(rr.out, rr.changed) else Pair(text, 0)
+        }
+    } catch (_: Throwable) { Pair(text, 0) }
+
     fun infos(p: JabraPrefs): List<Info> = try {
         val cur = current(p)
         val m = mineSets(p)

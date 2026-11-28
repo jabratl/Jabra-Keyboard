@@ -53,7 +53,10 @@ object PasteKit {
         ctx: Context, pf: JabraPrefs, tab: Int, recent: List<String>, pinned: List<String>,
         mk: (String, Float, Int, (Button) -> Unit) -> Button,
         paint: (View) -> Unit,
-        onTab: (Int) -> Unit, onPick: (String) -> Unit, onBack: () -> Unit
+        onTab: (Int) -> Unit, onPick: (String) -> Unit, onBack: () -> Unit,
+        // v0.68.1 (MAINKB): optional MULTI-SELECT (tick several clips, one [Paste N selected]). Callers that do not pass these get the old picker.
+        multi: Boolean = false, ticks: List<String> = emptyList(), onMode: (() -> Unit)? = null, onTick: ((String) -> Boolean)? = null,
+        onPasteTicks: (() -> Unit)? = null, onClear: (() -> Unit)? = null
     ): View {
         val d = ctx.resources.displayMetrics.density
         val pad = (2 * d).toInt()
@@ -68,17 +71,19 @@ object PasteKit {
         head.addView(mk("\u2190 Back", 1f, 34) { onBack() })
         head.addView(mk((if (tab == 0) "\u2713 " else "") + "Recent", 1f, 34) { onTab(0) })
         head.addView(mk((if (tab == 1) "\u2713 " else "") + "Pinned", 1f, 34) { onTab(1) })
+        if (onMode != null) head.addView(mk((if (multi) "\u2713 " else "") + "Select", 1f, 34) { onMode() })   // v0.68.1
         root.addView(head)
 
         val note = TextView(ctx)
         note.text = if (tab == 1) "Your pinned clips. Tap one to paste it at the cursor." else "Latest copy is on top. Tap one to paste it at the cursor."
+        if (multi && onTick != null) note.text = "Tap clips to tick them, then Paste. They go in as separate lines, in the order you ticked."   // v0.68.1
         note.textSize = 12f
         note.setTextColor(dimInk)
         note.setPadding((8 * d).toInt(), pad, (8 * d).toInt(), pad)
         root.addView(note)
 
         val sv = ScrollView(ctx)
-        sv.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (170 * d).toInt())
+        sv.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ((if (multi && onTick != null) 130 else 170) * d).toInt())
         val col = LinearLayout(ctx)
         col.orientation = LinearLayout.VERTICAL
         val list = if (tab == 1) pinned else recent
@@ -90,14 +95,26 @@ object PasteKit {
             e.setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
             col.addView(e)
         }
+        var cnt: Button? = null   // v0.68.1: the [Paste N selected] button, updated in place (the list keeps its scroll position)
         for (t in list) {
             val r = LinearLayout(ctx)
             r.orientation = LinearLayout.HORIZONTAL
-            r.addView(mk(QuickPaste.oneLine(t, 44), 1f, 40) { onPick(t) })
+            val one = QuickPaste.oneLine(t, 44)
+            if (multi && onTick != null) r.addView(mk((if (ticks.contains(t)) "\u2713 " else "") + one, 1f, 40) { b -> val on = onTick(t); b.text = (if (on) "\u2713 " else "") + one; cnt?.text = "Paste " + ticks.size + " selected" })
+            else r.addView(mk(one, 1f, 40) { onPick(t) })
             col.addView(r)
         }
         sv.addView(col)
         root.addView(sv)
+        if (multi && onTick != null && onPasteTicks != null) {   // v0.68.1
+            val bar = LinearLayout(ctx)
+            bar.orientation = LinearLayout.HORIZONTAL
+            val pbtn = mk("Paste " + ticks.size + " selected", 2f, 36) { onPasteTicks() }
+            cnt = pbtn
+            bar.addView(pbtn)
+            if (onClear != null) bar.addView(mk("None", 1f, 36) { onClear() })
+            root.addView(bar)
+        }
         return root
     }
 }

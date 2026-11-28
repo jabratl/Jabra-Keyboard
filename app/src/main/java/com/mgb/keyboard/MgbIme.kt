@@ -202,6 +202,7 @@ class MgbIme : InputMethodService() {
     }
 
     private fun typeText(s: String) {
+        if (ReplaceMainKb.type(s)) return   // v0.68.0 (MAINKB): the main keyboard is typing into Replace > Find / With
         try { sg.punctFix(s) } catch (_: Throwable) { }   // v0.10.6: "hello ," > "hello," right after a tapped suggestion (pref sp_punct, default ON)
         try { sg.noteTyped(s) } catch (_: Throwable) { }   // v0.10.2 (G3.1): learn the finished word (only when learn_on is ON; a pref read otherwise)
         try { sg.schedule() } catch (_: Throwable) { }   // v0.10.1 (G2): only restarts a 50 ms timer
@@ -367,6 +368,7 @@ class MgbIme : InputMethodService() {
     /** v0.0.6 edit bar: stage 1 = the editor's own action; stage 2 = we do it ourselves; paste-plain is always text only. */
     private fun editAction(kind: String) {
         commitWord()
+        if (ReplaceMainKb.active()) { ReplaceMainKb.edit(kind); return }   // v0.68.0 (MAINKB): Paste goes to Find / With, the app's text is never touched
         val ic = currentInputConnection ?: return
         when (kind) {
             "all" -> if (!ic.performContextMenuAction(android.R.id.selectAll)) {
@@ -556,6 +558,7 @@ class MgbIme : InputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
         cancelAutoPad()   // v0.48.0: keyboard hides = no pending auto-open of the pad
+        try { ReplaceMainKb.abort() } catch (_: Throwable) { }   // v0.68.0 (MAINKB)
         try { ReplaceFloatWin.dismissLive() } catch (_: Throwable) { }   // v0.39.3 (FLOAT F4)
         try { FormatFloatWin.dismissLive() } catch (_: Throwable) { }   // v0.45.7: the floating Formatter window never stays on the letters
         try { UiKit.closeSelect() } catch (_: Throwable) { }   // v0.19.6 (S7): an open dropdown list never stays on screen after the keyboard closes
@@ -565,6 +568,7 @@ class MgbIme : InputMethodService() {
 
     override fun onWindowHidden() {
         super.onWindowHidden()
+        try { ReplaceMainKb.abort() } catch (_: Throwable) { }   // v0.68.0 (MAINKB)
         try { ReplaceFloatWin.dismissLive() } catch (_: Throwable) { }   // v0.39.3 (FLOAT F4)
         try { FormatFloatWin.dismissLive() } catch (_: Throwable) { }   // v0.45.7: the floating Formatter window never stays on the letters
         try { UiKit.closeSelect() } catch (_: Throwable) { }   // v0.19.6 (S7)
@@ -656,6 +660,7 @@ class MgbIme : InputMethodService() {
 
     /** Enter key: if the app asked for an action (Send / Search / Go / Next / Done) do that, else a normal Enter. Setting "enter_action". */
     private fun doEnter() {
+        if (ReplaceMainKb.active()) { commitWord(); ReplaceMainKb.enter(); return }   // v0.68.0 (MAINKB): Enter = next field / done
         try { HistStore.enter() } catch (_: Throwable) { }   // v0.20.0 (H1): Enter ends the entry
         try {
             if (prefs.bool("enter_action", true)) {
@@ -1677,7 +1682,7 @@ class MgbIme : InputMethodService() {
 
     private fun showLetters(fade: Boolean = false) {   // v0.48.0: fade = soft fade-in of the letters (pad -> letters after a deselect)
         cancelAutoPad()   // v0.48.0: letters on screen again = no pending auto-open of the pad
-        try { ReplaceFloatWin.dismissLive() } catch (_: Throwable) { }   // v0.39.3 (FLOAT F4): the floating Replace window never stays on the letters
+        if (!ReplaceMainKb.active()) { try { ReplaceFloatWin.dismissLive() } catch (_: Throwable) { } }   // v0.39.3 (FLOAT F4): the floating Replace window never stays on the letters (v0.68.0: except while the main keyboard types into Find / With)
         try { FormatFloatWin.dismissLive() } catch (_: Throwable) { }   // v0.45.7: the floating Formatter window never stays on the letters
         try { UiKit.closeSelect() } catch (_: Throwable) { }   // v0.19.6 (S7): panel switch closes an open dropdown list
         val c = container ?: return
@@ -1687,7 +1692,9 @@ class MgbIme : InputMethodService() {
         c.removeAllViews()
         try {
             letterKeys.clear(); numKeys.clear()
-            c.addView(buildKeyboard())
+            val kb0 = buildKeyboard()
+            val strip0 = if (ReplaceMainKb.active()) { try { rpPanel.mainKbStrip() } catch (_: Throwable) { null } } else null   // v0.68.0 (MAINKB): Find / With strip above the letters
+            if (strip0 != null) { val w0 = LinearLayout(this); w0.orientation = LinearLayout.VERTICAL; w0.addView(strip0); w0.addView(kb0); c.addView(w0) } else c.addView(kb0)
         } catch (_: Throwable) {
             c.addView(LinearLayout(this))
         }
@@ -1740,7 +1747,8 @@ class MgbIme : InputMethodService() {
     }
 
     private fun showPanel(name: String, forceFade: Boolean = false) {   // v0.48.0: forceFade = fade even though inPanel / shownPanel were pre-set (auto-open of the pad)
-        if (name != "replace") { try { ReplaceFloatWin.dismissLive() } catch (_: Throwable) { } }   // v0.39.3 (FLOAT F4)
+        if (name != "replace" && name != "symbols" && name != "numpad") { try { ReplaceMainKb.abort() } catch (_: Throwable) { } }   // v0.68.0 (MAINKB): another panel = the main keyboard stops typing into Find / With (123 / symbols pages keep it)
+        if (name != "replace" && !(ReplaceMainKb.active() && (name == "symbols" || name == "numpad"))) { try { ReplaceFloatWin.dismissLive() } catch (_: Throwable) { } }   // v0.39.3 (FLOAT F4)
         if (name != "format") { try { FormatFloatWin.dismissLive() } catch (_: Throwable) { } }   // v0.45.7
         try { UiKit.closeSelect() } catch (_: Throwable) { }   // v0.19.6 (S7)
         val c = container ?: return
@@ -1838,6 +1846,7 @@ class MgbIme : InputMethodService() {
     }
 
     private fun renderWord() {
+        if (ReplaceMainKb.active()) { ReplaceMainKb.compose(toBangla(buf.toString())); return }   // v0.68.0 (MAINKB)
         val ic = currentInputConnection ?: return
         ic.setComposingText(toBangla(buf.toString()), 1)
         try { sg.schedule() } catch (_: Throwable) { }   // v0.10.1 (G2)
@@ -1849,12 +1858,27 @@ class MgbIme : InputMethodService() {
         val ic = currentInputConnection
         val word = toBangla(buf.toString())
         buf.setLength(0)
+        if (ReplaceMainKb.active()) { ReplaceMainKb.compose(""); ReplaceMainKb.type(word); return }   // v0.68.0 (MAINKB)
         ic?.commitText(word, 1)
         try { histType(word) } catch (_: Throwable) { }   // v0.20.0 (H1)
     }
 
     /** v0.3.2: long hold on Backspace = delete one whole word per tick (setting bs_word). Avro word being typed = cleared at once. */
+    /** v0.68.0 (MAINKB): Backspace while the main keyboard types into Replace > Find / With (the Avro word in progress first). */
+    private fun rpKbBack(): Boolean {
+        if (!ReplaceMainKb.active()) return false
+        if (buf.isNotEmpty()) { buf.setLength(buf.length - 1); ReplaceMainKb.compose(if (buf.isEmpty()) "" else toBangla(buf.toString())) } else ReplaceMainKb.back()
+        return true
+    }
+
+    private fun rpKbBackWord(): Boolean {
+        if (!ReplaceMainKb.active()) return false
+        if (buf.isNotEmpty()) { buf.setLength(0); ReplaceMainKb.compose("") } else ReplaceMainKb.backWord()
+        return true
+    }
+
     private fun onBackspaceWord() {
+        if (rpKbBackWord()) return   // v0.68.0 (MAINKB)
         if (buf.isNotEmpty()) { buf.setLength(0); currentInputConnection?.setComposingText("", 1) }
         else { InputSafe.deleteWord(currentInputConnection); try { if (histOk()) HistStore.backWord() } catch (_: Throwable) { } }   // v0.20.0 (H1)
     }
@@ -1881,6 +1905,7 @@ class MgbIme : InputMethodService() {
     }
 
     private fun onBackspace() {
+        if (rpKbBack()) return   // v0.68.0 (MAINKB)
         pendingKind = com.mgb.keyboard.typing.AutoCapGate.E_BACKSPACE   // v0.6.1
         if (selNowS != selNowE && deleteSelectionNow()) return   // v0.48.2: selection first (see deleteSelectionNow)
         if (buf.isEmpty() && (try { sg.undoAutoCorrect() } catch (_: Throwable) { false })) return   // v0.10.3 (G3.2): backspace right after an auto-correct = undo
