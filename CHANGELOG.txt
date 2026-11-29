@@ -1,3 +1,28 @@
+v0.79.0 - NEW: COMPACT Replace screen 1 (PLAN_Compact_Replace_UI step C2). Only while the switch "Compact look" is ON (default OFF).
+- WHY: the same Replace features in about 30 % less height, one visual language (docs/replace-compact-mock.html, right phones).
+- NOW (switch ON, "?" page of the Replace panel): Row 1 [<] [project v] [Fix . N] [...]  |  Row 2 FIND [Sel] [history icon] [Word . 2 v]  |  Row 3 WITH [Clip] [swap icon]  |  Row 4 [<] 3/12 [>] This Rest [Replace all . 12]  |  Row 5 status line + links (Field v, Undo, Paste back / Copy).
+  - Mode pill opens ONE Options popover: [Text | Word | Regex] + MATCH / REPLACEMENT / MORE (Never change, Help). Same ids / same toggle as today; the popover stays open and the pill number updates.
+  - History icon (only while Recent pairs is ON, as today) opens the Recent popover: tap a pair = fill Find + With, x = remove one, "Clear all" asks "Sure? Clear".
+  - [...] popover: Float (only when the Float switch exists), Classic look (turns the compact switch OFF), Help.
+  - Every action is the old one: openFixNames / runProject / startTyping / take / swap / showStep / onReplace / undo / pasteCopied / copyResult / toggleScope. The floating window and its per-hit row are untouched. Sets / pair lists / Recent page / Help page / typing views keep their old looks.
+  - Any exception while building = the Clean look (try / catch in mainViewPick0). mainViewClean itself is NOT changed.
+- Code: NEW ReplaceCompact.kt (Views only; all texts from ReplaceCompactPlan), NEW ReplaceCompactPop.kt (the popovers), ReplacePanel.kt (mainViewCompact + 3 small hooks marked v0.79.0). ReplaceCompactPlan: status row height 28 dp.
+- DEVIATIONS from the plan (honest): (1) status row is 28 dp (not 20) so the Undo / Copy links have a touch row: total about 226 dp, still ~30 % below today's ~320 dp. (2) "Undo" and "Copy" are both shown (as in the mock) - today's note line showed only one. (3) Sel stays a text button (D2 default), the project chip tap = openFixNames (same as today).
+- BROKE: nothing known. NOT tested on the phone, Kotlin NOT compiled here: if GitHub is red look at ReplaceCompact.kt / ReplaceCompactPop.kt / mainViewCompact in ReplacePanel.kt first.
+- Phone checklist (PHONE LIST 1): "?" page > Compact look ON.  [ ] top bar [<] project Fix.  [ ] Find / With 2 lines, tap = main keyboard.  [ ] tap the mode pill: popover, Word -> Text, tick Keep / Smart: pill number changes.  [ ] history icon: tap a pair, x, Clear all (Sure?).  [ ] < > This Rest Replace all, "Sure?" state.  [ ] status line: count, Undo after Replace, Copy / Paste back.  [ ] floating window still opens.  [ ] dots: Float, Classic look, Help.  [ ] panel clearly shorter, keyboard not covered.  Dark + light theme, portrait + landscape, font large.
+- Rollback: switch OFF ("Classic look" in the dots popover), or delete the 2 new files + the lines marked v0.79.0.
+
+v0.78.0 - FOUNDATION of the compact Replace look (PLAN_Compact_Replace_UI step C1). No visible change.
+- WHY: the owner wants the Replace tool as in docs/replace-compact-mock.html (about 35-40 % less height, same features). C1 adds only the pure logic, the icons and the switch; the new screens come in v0.79.0.
+- NEW typing/ReplaceCompactPlan.java: pillText (Text | Word | Regex + " . n"), status line texts (every state of A8), allLabel / allNumber ("Replace all . 12", "Sure? Replace all"; N = changed when some hits were skipped), termLine (wrong / " +n" / right), projectChipText ("No project"), fixChipText ("Fix" / "Fix . N"), scopeWord, recentLabels, screen1HeightDp (= 218). Pure, never throws.
+- NEW ReplaceOpts.sections(opt, protectCount): the 3 groups MATCH / REPLACEMENT / MORE of the compact Options popover. ReplaceOpts.items() is NOT changed (ReplaceSlim and its test stay as they were).
+- NEW typing/CompactIconData.java: the 10 icon paths of PART D (24 grid, stroke 1.8, circles as arcs, dots filled) + a tiny validator.
+- NEW CompactIcon.kt: draws those paths (own small SVG reader, moveTo / lineTo / arcTo, NO androidx PathParser = plan R2). Text glyph fallback. DEVIATION from the plan text: a NEW file instead of editing JabraIcons.kt (RULE 0: new code in a new file, old file untouched).
+- NEW pref rp_compact (default OFF) + a switch chip "Compact look" on the "?" page of the Replace panel. Nothing reads it yet (v0.79.0 does). No storage key of the old code changed.
+- Tests: NEW tools/ReplaceCompactPlanTest.java (49 checks), tools/CompactIconDataTest.java (72), ReplaceOptsTest +10 sections checks.
+- NOT tested on the phone. Kotlin NOT compiled here (no Kotlin compiler / network): if GitHub is red, look at CompactIcon.kt and the 3 lines marked v0.78.0 in ReplacePanel.kt first.
+- Rollback: delete ReplaceCompactPlan.java, CompactIconData.java, CompactIcon.kt, the two tests, the sections() method and the lines marked v0.78.0.
+
 v0.77.0 - NEW: Project FIX uses the smart case (Keep case, word by word) too, proper names are protected
 - WHY: Fix (Project terms, Fix names, smart: rules) still used the old names rule: only "ALL CAPS" and "every word Capital" were copied. "Secret world" (first capital only) + "mystery world" gave "mystery world" at the start of a sentence.
 - NOW (Keep ON, the default of Fix): the replacement takes the look of the found text word by word, as in the normal Replace (v0.70.0 / v0.71.0): Secret world > Mystery world, SECRET WORLD > MYSTERY WORLD, Secret World > Mystery World, small words of a Title stay small.

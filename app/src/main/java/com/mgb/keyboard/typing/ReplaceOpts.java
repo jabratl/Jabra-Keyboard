@@ -71,4 +71,40 @@ public final class ReplaceOpts {
         int n = activeCount(o, protectCount);
         return n > 0 ? "Options \u00B7 " + n : "Options";
     }
+
+    /** v0.78.0 (C1 of PLAN_Compact_Replace_UI): one group of the compact Options popover. */
+    public static final class Section {
+        public final String header;
+        public final List<ClipPop.Item> items;
+        Section(String header, List<ClipPop.Item> items) { this.header = header; this.items = items; }
+    }
+
+    /**
+     * v0.78.0: the three groups of the compact Options popover (A2): MATCH, REPLACEMENT, MORE. Same ids and the same toggle() as items();
+     * items() itself is NOT changed. Regex mode hides Smart and all REPLACEMENT rows except Keep case. protectCount = size of the never-change list.
+     */
+    public static List<Section> sections(ReplaceEngine.Opt o, int protectCount) {
+        ReplaceEngine.Opt a = o == null ? new ReplaceEngine.Opt() : o;
+        boolean plain = a.mode != ReplaceEngine.MODE_REGEX;
+        List<ClipPop.Item> m = new ArrayList<ClipPop.Item>();
+        m.add(tick(AA, "Match case (Aa)", 0, a.matchCase));
+        if (plain) m.add(tick(SMART, "Smart (spaces, accents)", 0, a.smart));
+        List<ClipPop.Item> r = new ArrayList<ClipPop.Item>();
+        r.add(tick(KEEP, "Keep case", 1, a.keepCase));
+        if (plain) {
+            r.add(tick(FLEX, "Flex (secret-world)", 1, a.flex));
+            r.add(tick(PLURAL, "Plural, 's", 1, a.suffix));
+            r.add(tick(ARTICLE, "a / an adjust", 1, a.article));
+            r.add(tick(LIST, "List a|b|c", 1, a.list));
+            r.add(tick(NL, "\\n as new line", 1, a.escapes));
+        }
+        List<ClipPop.Item> x = new ArrayList<ClipPop.Item>();
+        x.add(new ClipPop.Item(NEVER, "Never change", null, 2, false, false, Math.max(0, protectCount) + " \u203A"));
+        x.add(new ClipPop.Item(HELP, "Help", null, 2, false, false, "\u203A"));
+        List<Section> out = new ArrayList<Section>();
+        out.add(new Section("MATCH", m));
+        out.add(new Section("REPLACEMENT", r));
+        out.add(new Section("MORE", x));
+        return out;
+    }
 }

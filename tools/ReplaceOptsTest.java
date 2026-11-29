@@ -78,6 +78,28 @@ public class ReplaceOptsTest {
         t("regex mode hides the new rows and does not count them", find(ReplaceOpts.items(fo, 0), "flex") == null && find(ReplaceOpts.items(fo, 0), "article") == null && ReplaceOpts.activeCount(fo, 0) == 0);
         t("toggle flex / plural / article again = OFF", ReplaceOpts.toggle(fo, "flex") && !fo.flex && ReplaceOpts.toggle(fo, "plural") && !fo.suffix && ReplaceOpts.toggle(fo, "article") && !fo.article);
 
+        // v0.78.0 (C1): sections() = the 3 groups of the compact popover
+        ReplaceEngine.Opt so = new ReplaceEngine.Opt();
+        so.mode = ReplaceEngine.MODE_WORD;
+        List<ReplaceOpts.Section> secs = ReplaceOpts.sections(so, 3);
+        t("sections: 3 groups MATCH / REPLACEMENT / MORE", secs.size() == 3 && secs.get(0).header.equals("MATCH") && secs.get(1).header.equals("REPLACEMENT") && secs.get(2).header.equals("MORE"));
+        t("sections MATCH ids", ids(secs.get(0).items).equals("aa,smart,"));
+        t("sections REPLACEMENT ids + order", ids(secs.get(1).items).equals("keep,flex,plural,article,list,nl,"));
+        t("sections MORE ids + value", ids(secs.get(2).items).equals("never,help,") && find(secs.get(2).items, "never").value.equals("3 \u203A") && !find(secs.get(2).items, "never").keepOpen);
+        t("sections tick rows keep the popover open + box tick", find(secs.get(0).items, "aa").keepOpen && find(secs.get(1).items, "flex").boxTick);
+        // every id of items() (except headers) is in sections() -> nothing lost
+        java.util.HashSet<String> all = new java.util.HashSet<String>();
+        for (ReplaceOpts.Section sc : secs) for (ClipPop.Item it : sc.items) all.add(it.id);
+        boolean lost = false;
+        for (ClipPop.Item it : ReplaceOpts.items(so, 3)) if (!it.header && !all.contains(it.id)) lost = true;
+        t("sections lose no id of items()", !lost && all.size() == 10);
+        so.mode = ReplaceEngine.MODE_REGEX;
+        List<ReplaceOpts.Section> rs = ReplaceOpts.sections(so, 0);
+        t("sections Regex hides Smart and all REPLACEMENT rows but Keep", ids(rs.get(0).items).equals("aa,") && ids(rs.get(1).items).equals("keep,") && ids(rs.get(2).items).equals("never,help,"));
+        t("sections follow the options", ReplaceOpts.toggle(so, "keep") && find(ReplaceOpts.sections(so, 0).get(1).items, "keep").ticked);
+        t("sections null opt = defaults, never negative count", ReplaceOpts.sections(null, -5).size() == 3 && find(ReplaceOpts.sections(null, -5).get(2).items, "never").value.equals("0 \u203A"));
+        t("items() unchanged by sections (12 rows in Word mode)", ReplaceOpts.items(so, 0).size() == 6 && ids(ReplaceOpts.items(new ReplaceEngine.Opt(), 0)).equals("h_match,aa,smart,h_text,keep,list,nl,flex,plural,article,never,help,"));
+
         System.out.println("ReplaceOptsTest: " + ok + " ok, " + bad + " failed");
         if (bad > 0) System.exit(1);
     }

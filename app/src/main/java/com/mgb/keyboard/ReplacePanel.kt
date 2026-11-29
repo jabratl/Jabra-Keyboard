@@ -24,8 +24,10 @@ import com.mgb.keyboard.typing.QuickPaste   // v0.38.0 (P1)
 import com.mgb.keyboard.typing.RecentPairs
 import com.mgb.keyboard.typing.ReplaceCardKeys   // v0.75.0 (P1 / P2 / P3)
 import com.mgb.keyboard.typing.ReplaceCheck   // v0.40.0
+import com.mgb.keyboard.typing.ReplaceCompactPlan   // v0.78.0 (C1)
 import com.mgb.keyboard.typing.ReplaceEngine
 import com.mgb.keyboard.typing.ReplaceExtras
+import com.mgb.keyboard.typing.ReplaceOpts   // v0.79.0 (C2)
 import com.mgb.keyboard.typing.ReplaceFloat   // v0.39.1 (FLOAT F2)
 import com.mgb.keyboard.typing.ReplaceHelp
 import com.mgb.keyboard.typing.ReplaceNav   // v0.75.0 (P5 / P6)
@@ -243,7 +245,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         refresh()
     }
 
-    fun build(): View? = try { PeekPopup.dismiss(); if (mkOn) { ReplaceMainKb.sink = null; mkClear() }; if (typing != 0) { try { fwin?.hide() } catch (_: Throwable) { } }; if (typing == 3) setsViewPick() else if (typing == 4) recentView() else if (typing == 5) helpView() else if (typing == 6) replacePicker() else if (typing == 8) pairsView() else if (typing == 10) fnView() else if (typing != 0) typeView() else mainViewPick() } catch (_: Throwable) { null }   // v0.26.0 (R3): 4 = Recent pairs; Pick = new look when panel_ui = New, else the classic view
+    fun build(): View? = try { PeekPopup.dismiss(); if (typing != 0 && compactPop != 0) { try { ReplaceCompactPop.dismiss(false) } catch (_: Throwable) { }; compactPop = 0 }; if (mkOn) { ReplaceMainKb.sink = null; mkClear() }; if (typing != 0) { try { fwin?.hide() } catch (_: Throwable) { } }; if (typing == 3) setsViewPick() else if (typing == 4) recentView() else if (typing == 5) helpView() else if (typing == 6) replacePicker() else if (typing == 8) pairsView() else if (typing == 10) fnView() else if (typing != 0) typeView() else mainViewPick() } catch (_: Throwable) { null }   // v0.26.0 (R3): 4 = Recent pairs; Pick = new look when panel_ui = New, else the classic view
 
     // ------------------------------------------------------------------ main view
 
@@ -895,6 +897,10 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
     }
 
     private fun mainViewPick0(): View {
+        if (compactOn()) {   // v0.79.0 (C2): the COMPACT Replace screen (pref rp_compact, default OFF); any problem = the Clean look below
+            val keepK = msg
+            try { return mainViewCompact() } catch (e: Throwable) { msg = if (e is IllegalStateException) keepK else "Compact look error: " + e.toString().take(90); cleanBuilt = false }
+        }
         if (cleanOn()) {   // v0.64.0 (CLEAN): the one simple Replace screen (pref rp_clean, default ON); a set / pair list / floating test = the older looks below
             val keepC = msg
             try { return mainViewClean() } catch (e: Throwable) { msg = if (e is IllegalStateException) keepC else "Clean look error: " + e.toString().take(90); cleanBuilt = false }
@@ -2029,6 +2035,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
     private var cleanMenu = false
     private var cleanBuilt = false
     private fun cleanOn(): Boolean = try { prefs.bool("rp_clean", true) } catch (_: Throwable) { true }
+    private fun compactOn(): Boolean = try { prefs.bool(ReplaceCompactPlan.PREF, false) } catch (_: Throwable) { false }   // v0.78.0 (C1): default OFF
 
     private var cleanOpts = false   // v0.65.0: the collapsible [Text | Word | Regex] [Aa] [Smart] line under the Find card (closed by default)
 
@@ -2133,6 +2140,120 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
             root.post { floatSync(root, fSnap, fTab, fAct) }
         }
         cleanBuilt = true
+        return root
+    }
+
+    // ------------------------------------------------------------------ v0.79.0 (C2 of PLAN_Compact_Replace_UI): the COMPACT main view (pref rp_compact)
+    // Same data and the same actions as mainViewClean (this is a copy that builds its Views with ReplaceCompact.*; mainViewClean itself is NOT changed).
+    // Row 1 [<] [project] [Fix . N] [...]   Row 2 FIND   Row 3 WITH   Row 4 [<] 3/12 [>] This Rest Replace all . N   Row 5 status + links.
+    // Options / Recent / dots live in ONE popover at a time (ReplaceCompactPop); it stays open while the panel redraws (compactPop = which one).
+    private var compactPop = 0   // 0 = none, 1 = Options (under the mode pill), 2 = Recent (history icon), 3 = dots menu
+
+    private fun closePop() { compactPop = 0; rprAsk = false; try { ReplaceCompactPop.dismiss(false) } catch (_: Throwable) { } }
+
+    private fun togglePop(kind: Int, anchor: View) {
+        try {
+            if (compactPop == kind && ReplaceCompactPop.isOpen()) { closePop(); return }
+            if (!com.mgb.keyboard.typing.ClipPop.reopenGuard(android.os.SystemClock.uptimeMillis(), ReplaceCompactPop.lastDismiss())) return   // the tap that just closed it must not re-open it
+            showPop(kind, anchor)
+        } catch (_: Throwable) { closePop() }
+    }
+
+    private fun showPop(kind: Int, anchor: View) {
+        val live: ReplaceCompactPop.Live
+        val k: Int
+        if (kind == 1) {
+            k = ReplaceCompactPop.K_OPTIONS
+            live = ReplaceCompactPop.optionsContent(ctx, prefs, host, { opt }, { protectList.size },
+                { i -> opt.mode = i; optChanged() },
+                { id -> if (ReplaceOpts.toggle(opt, id)) optChanged() },
+                { closePop(); openProtect() },
+                { closePop(); typing = 5; helpPage = 0; confirmAll = false; refresh() })
+        } else if (kind == 2) {
+            k = ReplaceCompactPop.K_RECENT
+            live = ReplaceCompactPop.recentContent(ctx, prefs, host, { RecentPairs.parse(prefs.str(RecentPairs.PREF_LIST, "")) }, { rprAsk },
+                { pr -> closePop(); usePair(pr) },
+                { pr -> removeRecent(pr) },
+                { if (!rprAsk) { rprAsk = true } else { rprAsk = false; prefs.setStr(RecentPairs.PREF_LIST, "") } })
+        } else {
+            k = ReplaceCompactPop.K_MENU
+            val rows = ArrayList<ReplaceCompactPop.Row>()
+            if (floatSwitch()) rows.add(ReplaceCompactPop.Row("Float", winShows(), false) { closePop(); toggleFloat() })
+            rows.add(ReplaceCompactPop.Row("Classic look", null, false) { closePop(); prefs.setBool(ReplaceCompactPlan.PREF, false); refresh() })
+            rows.add(ReplaceCompactPop.Row("Help", null, false) { closePop(); typing = 5; helpPage = 0; confirmAll = false; refresh() })
+            live = ReplaceCompactPop.menuContent(ctx, prefs, host, rows)
+        }
+        rprAsk = false
+        compactPop = kind
+        if (!ReplaceCompactPop.show(anchor, prefs, live.view, k) { if (compactPop == kind) { compactPop = 0; rprAsk = false } }) compactPop = 0
+    }
+
+    private fun mainViewCompact(): View {
+        if (setRules != null || pairMode) throw IllegalStateException("compact look: a set or a pair list uses the older looks")
+        val root = LinearLayout(ctx)
+        root.orientation = LinearLayout.VERTICAL
+        paintBg(root)
+        root.setPadding(dp(5), dp(5), dp(5), dp(5))   // 5 dp + 3 dp margin of every row = the 8 dp panel padding of the mock
+        valueTv = null
+        keysBox = null
+        ReplaceSlim.closeIfIdle()
+        if (compactPop == 0) { try { ReplaceCompactPop.dismiss(false) } catch (_: Throwable) { } }
+
+        val res = calc()
+        val shown = msg
+        msg = ""
+        val fcard: View? = if (floatOn() && !floatSwitch()) (try { floatCard(res, shown) } catch (_: Throwable) { null }) else null   // same float test card as the Clean look
+
+        // Row 1: [<] [project v] [Fix . N] [...]   (project -> openFixNames, Fix -> runProject: the same two callbacks as the Clean look)
+        root.addView(ReplaceCompact.topBar(ctx, prefs, host, novelCur, projectFixCount(),
+            { closePop(); host.showLetters() }, { closePop(); openFixNames() }, { closePop(); runProject() },
+            { v -> togglePop(3, v) }))
+
+        // Row 2: FIND   [Sel] [history] [mode pill]
+        val noteInk = JabraTokens.cardNote(prefs)
+        val findRight = ArrayList<View>()
+        findRight.add(ReplaceSlim.textButton(ctx, host, "Sel", 30, noteInk) { take(true, io.selected(), "Nothing is selected") })
+        val recentOn = try { prefs.bool(RecentPairs.PREF_ON, false) } catch (_: Throwable) { false }
+        if (recentOn) findRight.add(ReplaceCompact.iconButton(ctx, prefs, host, "c_history", "Recent pairs", boxed = false) { v -> togglePop(2, (v.parent as? View) ?: v) })
+        findRight.add(ReplaceCompact.pill(ctx, prefs, host, ReplaceCompactPlan.pillText(opt, protectList.size), ReplaceCompactPlan.pillDesc(opt, protectList.size)) { v -> togglePop(1, (v.parent as? View) ?: v) })
+        root.addView(ReplaceCompact.fieldRow(ctx, prefs, host, "Find", find, "Type the word to find", shortVal(find), { startTyping(1) }, findRight))
+
+        // Row 3: WITH   [Clip] [swap]
+        root.addView(ReplaceCompact.fieldRow(ctx, prefs, host, "With", repl, "Replace with", shortVal(repl), { startTyping(2) }, listOf(
+            ReplaceSlim.textButton(ctx, host, "Clip", 30, noteInk) { take(false, io.clipText(), "Clipboard is empty") },
+            ReplaceCompact.iconButton(ctx, prefs, host, "c_swap", "Swap Find and With", boxed = false) { swap() })))
+
+        // Row 4: [<] [k/N] [>] [This] [Rest] [Replace all . N]   (enabled / disabled / "Sure?" = ReplaceSlimPlan.step, only the labels are new)
+        val ask = confirmAll && !usedSel
+        val nHits = res.hits.size
+        val plan = ReplaceSlimPlan.step(nHits, res.count, step, res.err != null, res.blank, false, false, find.isEmpty(), pairRules.size, ask)
+        if (nHits > 0) step = step.coerceIn(0, nHits - 1)
+        if (fcard != null) root.addView(fcard) else root.addView(ReplaceCompact.actionBar(ctx, prefs, host, plan,
+            ReplaceCompactPlan.allLabel(Math.max(res.count, nHits), res.changed, res.skippedByUser, ask), ask, if (ask) JabraTokens.WARN else JabraTokens.ACCENT,
+            { if (nHits > 0) { step = if (step <= 0) nHits - 1 else step - 1; showStep(res) } },
+            { if (nHits > 0) { step = if (step >= nHits - 1) 0 else step + 1; showStep(res) } },
+            { showStep(res) },
+            { onReplace(ReplaceEngine.run(src, find, repl, opt, step + 1, Int.MAX_VALUE), true) },
+            { onReplace(ReplaceEngine.replaceNth(src, find, repl, opt, step + 1), true) },
+            { onReplace(res, false) },
+            { b -> peekOn(b) { peekResult(res) } }))
+
+        // Row 5: status line (texts = ReplaceCompactPlan.status) + links: Field v, Undo (only when possible), Paste back / Copy
+        val canPasteBack = copiedOut != null && copiedOut == res.out
+        val total = Math.max(res.count, nHits)
+        val status = ReplaceCompactPlan.status(total, shown, opt.keepCase, find.isEmpty(), res.err != null)
+        val undoLbl: String? = if (undoStack.canUndo()) ReplaceExtras.undoLabel(undoStack.size()).let { if (it.isNullOrEmpty()) "Undo" else it } else null
+        root.addView(ReplaceCompact.statusLine(ctx, prefs, host, status, ReplaceCompactPlan.scopeWord(usedSel, part), { toggleScope() },
+            undoLbl, { undo() }, if (canPasteBack) "Paste back" else "Copy") {
+            if (canPasteBack) pasteCopied() else copyResult(res)
+        })
+        if (floatSwitch() && fcard == null) {   // floating window feed (same as the Clean look)
+            val fSnap = ReplaceFloat.snap(src, res, step, false, floatLines(res), ReplaceFloat.WIN_MAX_ROWS, null)
+            val fTab = ReplaceFloat.sanitizeTab(prefs.int("rp_float_tab", 0))
+            val fAct = floatActions(res, shown)
+            root.post { floatSync(root, fSnap, fTab, fAct) }
+        }
+        cleanBuilt = true   // the project chip and Fix are inside the top row (no extra projectBar)
         return root
     }
 
@@ -3047,6 +3168,13 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
                 prefs.setBool("rp_mainkb", !mainKbSwitch()); refresh()
             })
             root.addView(mk)
+        } catch (_: Throwable) { }
+        try {   // v0.78.0 (C1): switch of the compact look (pref rp_compact, default OFF; the look itself arrives in v0.79.0)
+            val cp = row()
+            cp.addView(UiKit.chip(ctx, prefs, if (compactOn()) "\u2713 Compact look: ON (tap = off)" else "Compact look: OFF (tap = on)", compactOn(), 34, { v -> host.feedback(v) }) {
+                prefs.setBool(ReplaceCompactPlan.PREF, !compactOn()); refresh()
+            })
+            root.addView(cp)
         } catch (_: Throwable) { }
         val sv = ScrollView(ctx)
         sv.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(170))
