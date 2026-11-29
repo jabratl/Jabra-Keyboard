@@ -53,7 +53,12 @@ class ReplaceFloatView(private val ctx: Context, private val prefs: JabraPrefs, 
         val onAlpha: (() -> Unit)? = null,        // v0.45.0: tools row: 100% / 80% / 60% see-through
         val onFont: ((Int) -> Unit)? = null,      // v0.45.0: tools row: A- / A+ (-1 / +1)
         val onCtx: (() -> Unit)? = null,
-        val typeCard: ReplaceMainKb.Card? = null   // v0.69.0 (MAINKB 3): the typing card (typed line + buttons) while the main keyboard types           // v0.45.0: tools row (pair list): lines (counts) <-> text rows with the real text around
+        val typeCard: ReplaceMainKb.Card? = null,   // v0.69.0 (MAINKB 3): the typing card (typed line + buttons) while the main keyboard types           // v0.45.0: tools row (pair list): lines (counts) <-> text rows with the real text around
+        val onNormal: (() -> Unit)? = null,         // v0.74.0 (PER HIT): [Normal] [As typed] [Skip] for the current match. All three non-null = the row is drawn (a normal Find / With only)
+        val onAsTyped: (() -> Unit)? = null,
+        val onSkip: (() -> Unit)? = null,
+        val hitMark: Int = 0,                       // v0.74.0: choice of the current match: 0 normal, 1 as typed, 2 skipped
+        val onReplaceNext: (() -> Unit)? = null     // v0.75.0 (P6): [Replace & next] replaces the current match and moves to the next one (instead of [Replace this])
     )
 
     private val AMBER: Int = 0xFFF9A825.toInt()
@@ -252,15 +257,38 @@ class ReplaceFloatView(private val ctx: Context, private val prefs: JabraPrefs, 
 
     /** v0.42.5: footer = the step row (old) + a second row [Copy] ..... [Replace all] when the panel gave those actions. */
     private fun footer(snap: ReplaceFloat.Snap, a: Actions): View? {
+        val r0 = try { hitRow(snap, a) } catch (_: Throwable) { null }   // v0.74.0
         val r1 = stepRow(snap, a)
         val r2 = try { actionRow(snap, a) } catch (_: Throwable) { null }
-        if (r2 == null) return r1
-        if (r1 == null) return r2
+        val all = listOfNotNull(r0, r1, r2)
+        if (all.isEmpty()) return null
+        if (all.size == 1) return all[0]
         val col = LinearLayout(ctx)
         col.orientation = LinearLayout.VERTICAL
-        col.addView(r1)
-        col.addView(r2)
+        for (v in all) col.addView(v)
         return col
+    }
+
+    /** v0.74.0 (PER HIT): [Normal] [As typed] [Skip] for the current match (the bold row). Drawn only when the panel gave all three actions. */
+    private fun hitRow(snap: ReplaceFloat.Snap, a: Actions): View? {
+        val nm = a.onNormal
+        val at = a.onAsTyped
+        val sk = a.onSkip
+        if (nm == null || at == null || sk == null || snap.setMode || snap.err || snap.rows.isEmpty()) return null
+        val row = LinearLayout(ctx)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        fun add(label: String, desc: String, sel: Boolean, onClick: () -> Unit) {
+            val c = UiKit.chip(ctx, prefs, label, sel, 32, feedback) { onClick() }
+            c.contentDescription = desc
+            c.layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).also { it.setMargins(dp(2), dp(2), dp(2), dp(2)) }
+            c.setPadding(dp(4), 0, dp(4), 0)
+            row.addView(c)
+        }
+        add("Normal", "This match: normal", a.hitMark == 0) { nm() }
+        add("As typed", "This match: replace exactly as typed", a.hitMark == 1) { at() }
+        add("Skip", "This match: leave it as it is", a.hitMark == 2) { sk() }
+        return row
     }
 
     /** v0.45.0: tools row (floating window, shown by the header gear): [Lock] [100%] [A-] [A+] ([Text] for a pair list). */
@@ -323,7 +351,7 @@ class ReplaceFloatView(private val ctx: Context, private val prefs: JabraPrefs, 
         row.addView(sp)
         val u = a.onUndo
         if (u != null) row.addView(UiKit.btn(ctx, prefs, "\u21B6 Undo", 0f, 36, 12f, feedback) { u() }.also { it.setPadding(dp(10), 0, dp(10), 0) })
-        if (canStep) row.addView(primary("Replace this") { a.onReplace() })
+        if (canStep) { val rn = a.onReplaceNext; if (rn != null) row.addView(primary("Replace & next") { rn() }) else row.addView(primary("Replace this") { a.onReplace() }) }   // v0.75.0 (P6)
         return row
     }
 

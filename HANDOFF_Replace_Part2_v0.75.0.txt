@@ -1,0 +1,21 @@
+HANDOFF_Replace_Part2_v0.75.0 (paste with HANDOFF.txt + CHANGELOG.txt + PLAN_SmartCase_Next.txt at the start of the next chat)
+=====================================================================================
+WHAT WAS DONE (one zip): PLAN_SmartCase_Next Part 2, P1 - P10 (P8 not done on purpose). Exact rules: CHANGELOG.txt top entry (v0.75.0).
+  P1 [\n] [\t] keys in the typing card | P2 regex row (Regex mode) | P3 chips Aa / Whole / Regex / Keep in the card | P4 audit: no gap (all typing codes 1, 2, 12-16 already use the main keyboard)
+  P5 row tap / < > selects the match in the app's text (also while the main keyboard types) | P6 [Replace & next] | P7 floater first place clear of the text field + place per orientation
+  P9 hold a project (main app page) = Rename / Delete | P10 two leaks fixed (space key auto-correct / double-space, suggestion strip) | old red tests SectionPlanTest + SettingsHelpTest fixed.
+HOW IT WORKS: Java (tested): typing/ReplaceCardKeys.java, ReplaceNav.java, FloatPos.java. Kotlin hooks (marked "v0.75.0"): ReplacePanel.kt (mkCardNow, mkKey, mkChip, jumpTo, replaceAndNext, floatActions), ReplaceFloatView.kt (Actions.onReplaceNext, stepRow),
+  ReplaceFloatWin.kt (kx() / ky(), autoMove(), companion cursorInfo / requestCursor), MgbIme.kt (spaceKey guard, onUpdateCursorAnchorInfo, 2 requestCursor calls), SuggestController.kt (refresh / pick guard), ProjectHold.kt (new), ProjectPage.kt (1 hook).
+TESTS: bash tools/run_tests.sh = 197 / 197 green (new: ReplaceCardKeysTest 40, ReplaceNavTest 16, FloatPosTest 15).
+STATUS: Java tested on a computer. ALL Kotlin NOT compiled, phone NOT tested. If GitHub is red: paste the red lines first; the 7 Kotlin files above are the suspects (search "v0.75.0").
+NEXT: (1) result of the GitHub build, (2) P8 polish after the owner's phone screenshots, (3) the known limits at the top of PLAN_SmartCase_Next.txt, (4) new ideas of the owner.
+
+PHONE CHECKLIST (Banglish: kon screen, ki koro, ki dekhbe)
+ P1  [ ] Replace > Find tap kore main keyboard-e type koro. Floating window-er card-e Paste / v / Sel / Clear-er pashe \n ar \t key. \n tap koro: Find-e \n lekha hobe, toast "Option \n turned ON". Text-e 2 line thakle Replace hole new line dhorbe.
+ P2  [ ] Options theke Regex chip ON (card-er chip row-e Regex tap). Notun row: .*  \d  \b  ( )  [ ]  |. "( )" tap: () hobe, caret majhkhane; "[ ]" tai.
+ P3  [ ] Card-er chip row: Aa Whole Regex Keep. Keep tap: tick ashe, Aa tick jay. Whole tap: preview-te "cat" "concat"-e hit hoy na. Typing cholte thake, preview nijei update hoy.
+ P5  [ ] Typing card cholar somoy window-er match row tap ba < > tap: app-er text-e oi match select (highlight) hoy.
+ P6  [ ] Normal Find/With, window-te button ekhon [Replace & next]. Tap: ekta replace hoy, porer match app-er text-e select hoy, "Replaced 1" + Undo dekha jay. Shesh match-er por prothom match-e ghure ashe.
+ P7  [ ] Window ekbar Reset (round arrow) koro, notun kore khulo: text field-er upor na boshe tar upore bose (jodi app cursor-er khobor dey). Landscape-e ghurale alada jayga mone rakhe. Nijer sorano jayga barbar thake.
+ P9  [ ] Main app > Replace projects: ekta project-e long press: Rename / Delete menu. Rename: notun nam, list-e dekha jay. Delete: "Delete project?" abar jiggesh kore.
+ P10 [ ] Find-e type korar somoy space 2 bar chaple "." hoy na, app-er text bodlay na. Suggestion bar khali thake / app-er text-e kichu bodlay na. (ac_on ON kore dekhle bhalo.)

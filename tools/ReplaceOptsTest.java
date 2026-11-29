@@ -13,12 +13,12 @@ public class ReplaceOptsTest {
     public static void main(String[] x) {
         ReplaceEngine.Opt o = new ReplaceEngine.Opt();
         List<ClipPop.Item> l = ReplaceOpts.items(o, 0);
-        t("text mode rows + order", ids(l).equals("h_match,aa,smart,h_text,keep,list,nl,never,help,"));
+        t("text mode rows + order", ids(l).equals("h_match,aa,smart,h_text,keep,list,nl,flex,plural,article,never,help,"));
         o.mode = ReplaceEngine.MODE_REGEX;
         t("regex mode hides smart / list / nl", ids(ReplaceOpts.items(o, 0)).equals("h_match,aa,h_text,keep,never,help,"));
         o.mode = ReplaceEngine.MODE_WORD;
-        t("word mode has all rows", ids(ReplaceOpts.items(o, 0)).equals("h_match,aa,smart,h_text,keep,list,nl,never,help,"));
-        t("null opt = defaults, no crash", ReplaceOpts.items(null, 0).size() == 9 && ReplaceOpts.activeCount(null, 0) == 0);
+        t("word mode has all rows", ids(ReplaceOpts.items(o, 0)).equals("h_match,aa,smart,h_text,keep,list,nl,flex,plural,article,never,help,"));
+        t("null opt = defaults, no crash", ReplaceOpts.items(null, 0).size() == 12 && ReplaceOpts.activeCount(null, 0) == 0);
 
         t("tick rows keep the menu open", find(l, "aa").keepOpen && find(l, "smart").keepOpen && find(l, "keep").keepOpen && find(l, "list").keepOpen && find(l, "nl").keepOpen);
         t("Never row closes the menu", !find(l, "never").keepOpen);
@@ -67,6 +67,16 @@ public class ReplaceOptsTest {
         t("clipboard rows: boxTick stays false", noBox);
         t("Options tick rows use the box, Never / Help / headers do not", find(l, "aa").boxTick && find(l, "keep").boxTick && !find(l, "never").boxTick && !find(l, "help").boxTick && !find(l, "h_match").boxTick);
         t("Help row last, group 3, closes the menu", l.get(l.size() - 1).id.equals("help") && find(l, "help").group == 3 && !find(l, "help").keepOpen && !find(l, "help").ticked);
+
+        // v0.72.0 / v0.73.0: Flex, Plural, a / an
+        ReplaceEngine.Opt fo = new ReplaceEngine.Opt();
+        t("new rows start OFF", !find(ReplaceOpts.items(fo, 0), "flex").ticked && !find(ReplaceOpts.items(fo, 0), "plural").ticked && !find(ReplaceOpts.items(fo, 0), "article").ticked);
+        t("toggle flex / plural / article", ReplaceOpts.toggle(fo, "flex") && fo.flex && ReplaceOpts.toggle(fo, "plural") && fo.suffix && ReplaceOpts.toggle(fo, "article") && fo.article);
+        t("new rows follow the options and are tick rows", find(ReplaceOpts.items(fo, 0), "flex").ticked && find(ReplaceOpts.items(fo, 0), "plural").ticked && find(ReplaceOpts.items(fo, 0), "article").ticked && find(ReplaceOpts.items(fo, 0), "flex").keepOpen && find(ReplaceOpts.items(fo, 0), "article").boxTick && find(ReplaceOpts.items(fo, 0), "flex").group == 1);
+        t("count includes the new options", ReplaceOpts.activeCount(fo, 0) == 3);
+        fo.mode = ReplaceEngine.MODE_REGEX;
+        t("regex mode hides the new rows and does not count them", find(ReplaceOpts.items(fo, 0), "flex") == null && find(ReplaceOpts.items(fo, 0), "article") == null && ReplaceOpts.activeCount(fo, 0) == 0);
+        t("toggle flex / plural / article again = OFF", ReplaceOpts.toggle(fo, "flex") && !fo.flex && ReplaceOpts.toggle(fo, "plural") && !fo.suffix && ReplaceOpts.toggle(fo, "article") && !fo.article);
 
         System.out.println("ReplaceOptsTest: " + ok + " ok, " + bad + " failed");
         if (bad > 0) System.exit(1);

@@ -52,7 +52,12 @@ public final class ReplaceHelp {
             + "REGEX: Find is a pattern. In With: $1 $2 = the groups, $0 = everything found, $$ = a dollar sign, \\n = new line, \\t = tab.\n"
             + "Also \\U \\L \\E and \\u \\l change the case of what follows.\n\n"
             + "Aa = match case. Whole field = 2 taps and Undo (the last 3 Replace taps can be undone, one after the other). "
-            + "Select text first to work on the selection only. Nothing is read in password fields.";
+            + "Select text first to work on the selection only. Nothing is read in password fields.\n\n"
+            + "KEEP CASE: the replacement copies the case look of what was found, word by word (Secret world > Mystery world).\n"
+            + "FLEX (Options): the spaces of Find also match - _ many spaces, a tab, a line break (secret world finds secret-world). The separators are copied into the replacement. Text and Word mode.\n"
+            + "PLURAL (Options, Word mode): secret worlds / secret world's / secret worlds' are found too and the replacement gets the same ending (English: city > cities, box > boxes).\n"
+            + "A / AN (Options): the a or an in front of a match follows the replacement (an orange > a banana). English only.\n"
+            + "PER HIT (preview window): tap a match, then [Normal] [As typed] [Skip]. As typed = this hit gets exactly what you typed in With (no case, ending or a / an change). Skip = this hit stays as it is. The choices are forgotten when Find, With, the options or the text change.";
     }
 
     /** Page 1, one example as text: "Korean - what\nFind: ...\nWith: ...\nBefore: ...\nAfter: ...". */

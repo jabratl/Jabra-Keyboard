@@ -29,7 +29,7 @@ public final class SectionPlan {
         // Clipboard & tools
         "clip_on", "clip_view", "clip_sort", "clip_count", "clip_expire", "clip_new_look", "clip_compact", "clip_compact2", "clip_mock", "clip_slimbar", "clip_pop", "clip_float", "clip_fold", "clip_paste2", "clip_tight", "clip_sens", "clip_pwd", "clip_simple", "ui_pill", "clip_img", "clip_undo_n", "clip_keep_n", "clip_cap_k", "clip_tidy",
         // Tools & Panels
-        "edit_bar", "tb_vault", "tb_custom", "fmt_on", "fmt_float", "pad_extra"
+        "edit_bar", "tb_vault", "tb_custom", "fmt_on", "fmt_float", "pad_extra", "auto_pad_select", "pad_speed", "pad_delay"   // v0.75.0: listed (were missing since v0.47.0 / v0.48.0)
     };
     private static final String[] ADV_KEYS = {
         "bn_map", "lang_fav", "lang_order", "sp_preview", "sp_tick", "sp_anim", "sp_step", "tools_keep", "bn_hints", "bn_numpage",

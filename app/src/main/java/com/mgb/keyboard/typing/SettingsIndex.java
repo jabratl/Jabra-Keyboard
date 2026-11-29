@@ -191,6 +191,7 @@ public final class SettingsIndex {
             case "clip_on": return "Saves copied text in the clipboard history.";
             case "fmt_on": return "Shows the Aa novel formatter button.";
             case "fmt_float": return "Formatter: after Preview, the exact result floats over the screen and updates live. OFF = a small box inside the panel.";   // v0.45.7
+            case "auto_pad_select": return "Cursor pad opens by itself when you select text. OFF = toolbar key only.";   // v0.75.0
             case "pad_delay": return "Cursor pad: auto-open delay - Instant / Short / Normal / Long.";   // v0.48.1
             case "pad_speed": return "Cursor pad: trackpad (drag) speed - Slow / Normal / Fast (also the pill at the top of the pad).";   // v0.48.0
             case "pad_extra": return "Cursor pad: extra keys Word, PgUp / PgDn, Line, Undo, Redo, Backspace Word. OFF = basic keys only.";   // v0.45.4

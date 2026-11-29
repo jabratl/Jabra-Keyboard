@@ -353,10 +353,13 @@ object ProjectPage {
             body.addView(label("A project holds the terms (wrong => right) and the names to keep for one book. In the keyboard: Replace > Project, then Fix with project. The active project is the one Replace uses.", dim))
             val list = ProjectStore.infos(prefs)
             body.addView(label("My projects (" + list.size + ")", text))
+            if (list.isNotEmpty()) body.addView(label("Tap a project to open it. Hold a project for Rename / Delete.", dim))   // v0.75.0 (P9)
             if (list.isEmpty()) body.addView(label("None yet. Type a name below and tap + Create.", dim))
             for (n in list) {
                 val s = (if (n.active) "\u25CF " else "\u25CB ") + n.name + "  \u00B7  " + n.terms + (if (n.terms == 1) " term" else " terms") + (if (n.kept > 0) "  \u00B7  " + n.kept + " kept" else "")
-                body.addView(act(s) { showProject(n.name, 1, "", "") })
+                val pb = act(s) { showProject(n.name, 1, "", "") }
+                ProjectHold.attach(ctx, prefs, pb, n.name) { showList() }   // v0.75.0 (P9): hold = Rename / Delete
+                body.addView(pb)
             }
             val nb = box("New project name", "", false)
             body.addView(nb)

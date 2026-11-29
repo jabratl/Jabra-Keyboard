@@ -2,7 +2,7 @@ import com.mgb.keyboard.typing.ReplaceEngine;
 import com.mgb.keyboard.typing.ReplaceEngine.Opt;
 
 /**
- * v0.70.0 smart case v2 tests (computer only).
+ * v0.70.0 smart case v2 tests + v0.71.0 title case small words (computer only).
  * javac -encoding UTF-8 -d out app/src/main/java/com/mgb/keyboard/typing/*.java tools/SmartCaseTest.java && java -cp out SmartCaseTest
  */
 public class SmartCaseTest {
@@ -45,6 +45,26 @@ public class SmartCaseTest {
         eq("names mode title", run("Ramu came", "ramu", "rahul", true), "Rahul came");
         // apostrophe / possessive: only the found words are used
         eq("possessive text", run("the Secret World's door", "secret world", "mystery world", false), "the Mystery World's door");
+        // v0.71.0 title case: small words stay small (not first, not last)
+        eq("title: extension small word", ReplaceEngine.keepCase("Secret World", "mystery land of fire"), "Mystery Land of Fire");
+        eq("title: typed Title, same result", ReplaceEngine.keepCase("Secret World", "Mystery Land Of Fire"), "Mystery Land of Fire");
+        eq("title: one found word, extension", ReplaceEngine.keepCase("Secret", "land of fire"), "Land of Fire");
+        eq("title: small word inside found length", ReplaceEngine.keepCase("Secret World", "land of fire"), "Land of Fire");
+        eq("title: the / and / in", ReplaceEngine.keepCase("Secret World", "king and the queen in red"), "King and the Queen in Red");
+        eq("title: first word The stays capital", ReplaceEngine.keepCase("Secret World", "the land of fire"), "The Land of Fire");
+        eq("title: last word stays capital", ReplaceEngine.keepCase("Secret World", "land of"), "Land Of");
+        eq("title: found has the small word capital at same place", ReplaceEngine.keepCase("Lord Of Rings", "king of fire"), "King Of Fire");
+        eq("title: found has small word lower = not all title", ReplaceEngine.keepCase("Lord of Rings", "king of fire"), "King of Fire");
+        eq("title: colon starts a part", ReplaceEngine.keepCase("Secret World", "land: the end of all"), "Land: The End of All");
+        eq("title: dash starts a part", ReplaceEngine.keepCase("Secret World", "land \u2014 the end of all"), "Land \u2014 The End of All");
+        eq("title: ALL CAPS found unchanged", ReplaceEngine.keepCase("SECRET WORLD", "mystery land of fire"), "MYSTERY LAND OF FIRE");
+        eq("title: U look word not lowered", ReplaceEngine.keepCase("Secret WORLD", "mystery land of fire"), "Mystery LAND OF FIRE");
+        eq("title: sentence look unchanged", ReplaceEngine.keepCase("Secret world", "Mystery Land Of Fire"), "Mystery land of fire");
+        eq("title: lower found unchanged", ReplaceEngine.keepCase("secret world", "Mystery Land Of Fire"), "mystery land of fire");
+        eq("title: iPhone fixed word stays", ReplaceEngine.keepCase("Secret World", "iPhone of Fire"), "iPhone of Fire");
+        eq("title: Bangla found as typed", ReplaceEngine.keepCase("\u0986\u09AE\u09BF", "Land Of Fire"), "Land Of Fire");
+        eq("title: names mode unchanged", run("Ramu came", "ramu", "king Of rahul", true), "King Of Rahul came");
+        eq("title: end to end", run("It is the Secret World today.", "secret world", "mystery land of fire", false), "It is the Mystery Land of Fire today.");
         System.out.println("SmartCaseTest: " + ok + " ok, " + bad + " failed");
         if (bad > 0) System.exit(1);
     }

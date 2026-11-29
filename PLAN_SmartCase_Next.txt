@@ -1,0 +1,49 @@
+PLAN_SmartCase_Next.txt  (for the NEXT chat; updated after v0.75.0)
+=====================================================================
+HOW TO START THE NEXT CHAT
+ 1. Upload: the repo zip (main), HANDOFF.txt, CHANGELOG.txt, HANDOFF_Replace_Part2_v0.75.0.txt and THIS file.
+ 2. First tell Claude the result of the last GitHub build. The Kotlin of v0.68.0 .. v0.70.0 and v0.74.0 (3 small hooks) was NEVER compiled by Claude. If red: paste the red lines first, fix them, then start this plan.
+ 3. Say: "PLAN_SmartCase_Next.txt P8 / known limits theke shuru koro" (or tell the new wishes). Follow the rules of HANDOFF.txt section 0 (only changed files in the zip, version bump, CHANGELOG entry, honest NOT tested, tests in tools/).
+ 4. Claude has no Kotlin compiler there (and the sandbox may have no network), but it CAN compile and run the Java engine tests (java -m jdk.compiler/com.sun.tools.javac.Main -sourcepath app/src/main/java ...; or bash tools/run_tests.sh). Put every new LOGIC in the Java engine (typing/*.java) with a test, and keep the Kotlin part thin.
+ 5. The 2 old red tests (SectionPlanTest, SettingsHelpTest) were FIXED in v0.75.0: bash tools/run_tests.sh = 197 / 197 green.
+
+WHERE WE ARE (v0.75.0)
+ PART 1 (Smart case) is DONE (v0.70.0 - v0.74.0, see CHANGELOG).
+ PART 2 is DONE in v0.75.0 except P8: P1, P2, P3 (typing card keys / chips), P4 (audit: no gap), P5, P6, P7, P9, P10 (2 leaks fixed). Details: HANDOFF_Replace_Part2_v0.75.0.txt and the top entry of CHANGELOG.txt.
+ NOT done: P8 (strip / card polish; needs the owner's phone screenshots). Everything Kotlin of v0.68.0 - v0.75.0 is still never compiled by Claude and never run on a phone.
+ KNOWN LIMITS OF PART 1 (unchanged, pick up when the owner reports them):
+  - Per hit choices are forgotten after ONE "Replace this" / "Replace & next" (the text changes, the numbers shift). Idea: shift the marks down by one (small Java helper shiftAfter(n) + test).
+  - "As typed" also drops the Plural ending and the Flex separators of that hit.
+  - Per hit row is not drawn while the main keyboard types. Flex / Plural / a / an are only in the slim Options menu (rp_slim ON). Sets and pair lists never use them.
+  - a / an and Plural are English rules only (acronyms, digits, Bangla, irregular plurals are left alone).
+ KNOWN LIMITS OF PART 2:
+  - The typing card is taller (chips row, regex row): check small / landscape screens (ReplaceFloatWin.fitRows does not count the extra rows).
+  - The cursor line for P7 depends on the app answering requestCursorUpdates; no answer = the old place above the keyboard.
+  - [\n] [\t] keys type the escape TEXT (visible); a real new line character is not typed on purpose.
+
+=====================================================================
+PART 2: (DONE in v0.75.0 except P8; kept as the record of what each item means)
+=====================================================================
+ P1  NEW LINE / TAB keys while the MAIN keyboard types into Find / With.  (biggest hole of v0.68 - v0.69)
+     Idea: two more buttons in the typing card row 1 (or a small [ \n ] [ \t ] pair): insert the real escape text \n and \t (the engine already reads them in TEXT / WORD mode when Escapes is ON) or the real character. Decide with the owner: escape text is visible and editable, a real new line is invisible in the one-line card.
+     Files: ReplacePanel.kt (mkCardNow buttons), ReplaceMainKb.kt if a new Btn kind is needed.
+ P2  REGEX helper keys on the main keyboard: . * + ? [ ] ( ) ^ $ \b \d |  Put them in the symbols page already shown by the main keyboard (no change) and ADD a short row of "regex chips" to the card when Regex mode is ON: [.*] [\d] [\b] [ ( ) ] [ [ ] ] [|].
+ P3  OPTION TOGGLES inside the typing card: Aa (match case), Whole, Regex, Keep (and later Flex, Plural, Article). One more row of 4 chips, same code as the chips in the panel (ReplaceOpts.toggle(opt, id)). After a toggle: mkAfter() so the preview updates.
+ P4  CHECK EVERY OTHER TYPING PLACE of the Replace tool that may still use the small keyboard (Set name, Set search, rename a set, Save as ..., Clip rename inside Replace). grep "ReplacePads.view" and "typeView" in ReplacePanel.kt / ProjectView.kt and list every typing code. Today only codes 1, 2, 12-16 use the main keyboard (mkKind).
+ P5  MATCH TAP = JUMP in the app's text: tapping a row in the floater selects that match in the app's text field (setSelection through the InputConnection) so the writer SEES where it is. Needs the source offset of the hit (Hit.start / Hit.end exist). Only for the field source, not for a clip.
+ P6  "REPLACE AND NEXT" button in the floater: replaces the current hit and moves to the next one (use ReplaceEngine.replaceNth then re-read the source, keep step).
+ P7  FLOATER SMART POSITION: first position above the keyboard AND clear of the app's text field (use the cursor rect when the IME gets it: onUpdateCursorAnchorInfo), snap to the screen edges, remember the position per portrait / landscape.
+ P8  STRIP / CARD POLISH after the first phone test of v0.69.0 (what is too small, what is in the way). Collect the owner's screenshots first.
+ P9  MAIN APP Project page: hold a project in the list = Rename / Delete menu (the keyboard has it, the app page has Rename inside the project only).
+ P10 Suggestion bar / auto-correct while the main keyboard types into Find / With: check it does not learn or change Find text; if it does, switch it off while ReplaceMainKb.active().
+
+ Suggested order was: P1, P3, P4, P6, P5, P2, P7, P10, P9, P8. Only P8 is left.
+
+=====================================================================
+HONEST RISKS TO REMEMBER
+=====================================================================
+ - Kotlin of v0.68.0 .. v0.70.0 and the 3 small hooks of v0.74.0 was never compiled by Claude and never run on a phone. A red build or a phone bug can come from there first; fix those before new features.
+ - Smart case v2 changes a visible behaviour: with Keep ON a lower-case hit now gets a lower-case replacement. Sets with the keep: flag changed too. Names mode (Opt.smart) is unchanged on purpose.
+ - Every new option (Flex, Plural, Article) must be OFF by default and must not change pack(new Opt()) == 0, so old saved sets keep working.
+ - English only: plural, a/an and small words are English rules. Bangla has no case and is never touched by these (keep the "no cased letters = leave as typed" rule).
+ - Keep the work small: one step = one version = one zip with only changed files + its test file.

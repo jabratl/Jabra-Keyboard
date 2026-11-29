@@ -22,11 +22,13 @@ import com.mgb.keyboard.typing.NovelBook   // v0.55.0 (NV1)
 import com.mgb.keyboard.typing.PanelLayout
 import com.mgb.keyboard.typing.QuickPaste   // v0.38.0 (P1)
 import com.mgb.keyboard.typing.RecentPairs
+import com.mgb.keyboard.typing.ReplaceCardKeys   // v0.75.0 (P1 / P2 / P3)
 import com.mgb.keyboard.typing.ReplaceCheck   // v0.40.0
 import com.mgb.keyboard.typing.ReplaceEngine
 import com.mgb.keyboard.typing.ReplaceExtras
 import com.mgb.keyboard.typing.ReplaceFloat   // v0.39.1 (FLOAT F2)
 import com.mgb.keyboard.typing.ReplaceHelp
+import com.mgb.keyboard.typing.ReplaceNav   // v0.75.0 (P5 / P6)
 import com.mgb.keyboard.typing.ReplacePads
 import com.mgb.keyboard.typing.ReplacePairList   // v0.40.0
 import com.mgb.keyboard.typing.ReplacePaste   // v0.41.0
@@ -82,6 +84,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
     private var setOpt = ReplaceEngine.Opt()
     private var setRun: ReplaceRules.RunResult? = null
     private var step = 0                                      // index of the match shown by [<] [>]
+    private var ovKey = ""                                    // v0.74.0 (PER HIT): Find + With + options + text of the per-hit choices (as typed / skip); when it changes the choices are forgotten
     private var rprAsk = false                                // v0.26.0 (R3): Recent pairs > Clear needs two taps
     // v0.40.0: PAIR LIST ("+Pair") = a rule list kept in MEMORY only (typing/ReplacePairList.java); it runs through the same set code (setRules), pairMode = true
     private var pairMode = false
@@ -226,7 +229,18 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
             } catch (_: Throwable) { setRun = null }
             return r
         }
+        try {   // v0.74.0 (PER HIT): the choices belong to ONE Find + With + options + text (match numbers shift when any of them changes): forget them then
+            val k = find + "\u0001" + repl + "\u0001" + ReplaceEngine.pack(opt) + "\u0001" + (opt.protect?.size ?: 0) + "\u0001" + src.length + ":" + src.hashCode()
+            if (k != ovKey) { ovKey = k; opt.clearHits() }
+        } catch (_: Throwable) { }
         return try { ReplaceEngine.replaceAll(src, find, repl, opt) } catch (_: Throwable) { ReplaceEngine.Result() }
+    }
+
+    /** v0.74.0 (PER HIT): the current match (step, 0-based) gets a choice: 0 normal, 1 replace as typed, 2 skip. It is written into opt, the same Opt that Replace all / Replace this use. */
+    private fun markHit(kind: Int) {
+        try { opt.setHitMode(step + 1, kind) } catch (_: Throwable) { }
+        confirmAll = false
+        refresh()
     }
 
     fun build(): View? = try { PeekPopup.dismiss(); if (mkOn) { ReplaceMainKb.sink = null; mkClear() }; if (typing != 0) { try { fwin?.hide() } catch (_: Throwable) { } }; if (typing == 3) setsViewPick() else if (typing == 4) recentView() else if (typing == 5) helpView() else if (typing == 6) replacePicker() else if (typing == 8) pairsView() else if (typing == 10) fnView() else if (typing != 0) typeView() else mainViewPick() } catch (_: Throwable) { null }   // v0.26.0 (R3): 4 = Recent pairs; Pick = new look when panel_ui = New, else the classic view
@@ -469,13 +483,48 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         r1.add(ReplaceMainKb.Btn("\u25BE", false) { mkOpenPicker() })
         r1.add(ReplaceMainKb.Btn("Sel", false) { pasteSel(); mkAfter() })
         r1.add(ReplaceMainKb.Btn("Clear", false) { try { host.commitWord() } catch (_: Throwable) { }; mkComp = ""; setCur(""); caretPos = 0; mkAfter() })
+        if (mkPreview()) { try { for (k in ReplaceCardKeys.spaceKeys()) r1.add(ReplaceMainKb.Btn(k.label, false) { mkKey(k) }) } catch (_: Throwable) { } }   // v0.75.0 (P1): \n and \t keys
         val r2 = ArrayList<ReplaceMainKb.Btn>()
         val pl = mkPrimaryLabel()
         if (pl.isNotEmpty()) r2.add(ReplaceMainKb.Btn(pl, true) { mkPrimary(false) })
         r2.add(ReplaceMainKb.Btn("\u2713 Done", pl.isEmpty()) { mkDone() })
         val rows = ArrayList<List<ReplaceMainKb.Btn>>()
-        rows.add(r1); rows.add(r2)
+        rows.add(r1)
+        if (mkPreview()) {   // v0.75.0 (P3 / P2): option chips (Aa Whole Regex Keep) and, in Regex mode, the regex helper keys. Find / With only (not the project fields).
+            try {
+                val rc = ArrayList<ReplaceMainKb.Btn>()
+                for (id in ReplaceCardKeys.chipIds()) rc.add(ReplaceMainKb.Btn(ReplaceCardKeys.chipLabel(opt, id), false) { mkChip(id) })
+                rows.add(rc)
+                if (ReplaceCardKeys.showRegexRow(opt)) {
+                    val rr = ArrayList<ReplaceMainKb.Btn>()
+                    for (k in ReplaceCardKeys.regexKeys()) rr.add(ReplaceMainKb.Btn(k.label, false) { mkKey(k) })
+                    rows.add(rr)
+                }
+            } catch (_: Throwable) { }
+        }
+        rows.add(r2)
         return ReplaceMainKb.Card(mkLabel(), mkShownText(), rows, !mkPreview())
+    }
+
+    /** v0.75.0 (P1 / P2): a helper key of the card (\n, \t, regex pieces): put at the caret, then the caret moves back for ( ) and [ ]. The first \n / \t turns the "\n as new line" option ON (as the small keyboard did). */
+    private fun mkKey(k: ReplaceCardKeys.Key) {
+        try {
+            try { host.commitWord() } catch (_: Throwable) { }
+            mkComp = ""
+            if (ReplaceCardKeys.needsEscapes(opt, k.text)) { opt.escapes = true; saveOpt(); note("Option \\n turned ON (it makes \\n a new line)") }
+            typeText(k.text)
+            caretPos = ReplaceCardKeys.caretAfter(caretPos, k)
+            mkAfter()
+        } catch (_: Throwable) { }
+    }
+
+    /** v0.75.0 (P3): an option chip of the card (same state changes as the chips of the panel). The preview is recalculated at once (mkAfter), the typing goes on. */
+    private fun mkChip(id: String) {
+        try {
+            try { host.commitWord() } catch (_: Throwable) { }
+            if (ReplaceCardKeys.toggle(opt, id)) { confirmAll = false; saveOpt() }
+            mkAfter()
+        } catch (_: Throwable) { }
     }
 
     /** The main action of the field: Find > With, With > Find (button) / Done (Enter on With), Add / Save / Add project / Rename, Search = Done. */
@@ -525,10 +574,10 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         val nHits = res.hits.size
         return ReplaceFloatView.Actions(
             onTab = { t -> prefs.setInt("rp_float_tab", ReplaceFloat.sanitizeTab(t)); mkLive() },
-            onPrev = { step = ReplaceFloat.step(step, nHits, -1); mkLive() },
-            onNext = { step = ReplaceFloat.step(step, nHits, 1); mkLive() },
+            onPrev = { step = ReplaceFloat.step(step, nHits, -1); jumpTo(res); mkLive() },   // v0.75.0 (P5): the match is also selected in the app's text
+            onNext = { step = ReplaceFloat.step(step, nHits, 1); jumpTo(res); mkLive() },
             onReplace = { val r = ReplaceEngine.replaceNth(src, find, repl, opt, step + 1); mkDone(); onReplace(r, true) },
-            onPick = { i -> step = i.coerceIn(0, (nHits - 1).coerceAtLeast(0)); mkLive() },
+            onPick = { i -> step = i.coerceIn(0, (nHits - 1).coerceAtLeast(0)); jumpTo(res); mkLive() },
             typeCard = card
         )
     }
@@ -724,6 +773,31 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
             if (h != null && !usedSel && io.selectRange(h.start + (if (part == 1) partCut else 0), h.end + (if (part == 1) partCut else 0))) msg = "Match " + (step + 1) + " selected in the field"
         } catch (_: Throwable) { }
         refresh()
+    }
+
+    /** v0.75.0 (P5): selects the current match (step) in the app's text field so the writer SEES where it is. Field source only (a clip / a selection scope = false, nothing happens). */
+    private fun jumpTo(res: ReplaceEngine.Result): Boolean = try {
+        val h = res.hits.getOrNull(step)
+        val off = ReplaceNav.fieldOffset(part, partCut)
+        h != null && !usedSel && io.selectRange(h.start + off, h.end + off)
+    } catch (_: Throwable) { false }
+
+    /** v0.75.0 (P6): replaces the current match, then moves to the next one (the first match after the new text, else the first one) and selects it in the field. Sets / pair lists: plain Replace this. */
+    private fun replaceAndNext(res: ReplaceEngine.Result) {
+        try {
+            val h = res.hits.getOrNull(step)
+            val before = src
+            onReplace(ReplaceEngine.replaceNth(src, find, repl, opt, step + 1), true)
+            if (h == null || setRules != null || pairMode || src == before) return   // nothing was replaced (a message is shown): stay
+            val r = calc()
+            val n = ReplaceNav.indexAfterReplace(r.hits, h.start, h.repl.length)
+            if (n < 0) { step = 0; return }
+            step = n
+            val keepMsg = msg   // "Replaced 1" stays in the window (and its Undo button)
+            jumpTo(r)
+            msg = keepMsg
+            refresh()
+        } catch (_: Throwable) { }
     }
 
     // ------------------------------------------------------------------ sets view (v0.25.0 R2)
@@ -1103,6 +1177,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         val nHits = res.hits.size
         val replaced = shown.startsWith("Replaced")
         val copied = shown.startsWith("Copied")   // v0.42.5: the window shows a short "Copied" too (the long hint stays in the note line)
+        val hitCtl = setRules == null && !pairMode && res.err == null && nHits > 0   // v0.74.0: per hit choices only for a normal Find / With (not a set, not a pair list)
         return ReplaceFloatView.Actions(
             onTab = { t -> prefs.setInt("rp_float_tab", ReplaceFloat.sanitizeTab(t)); refresh() },
             onPrev = { step = ReplaceFloat.step(step, nHits, -1); showStep(res) },
@@ -1112,9 +1187,14 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
             notice = if (replaced || copied) shown.substringBefore("  \u00B7  ").substringBefore(". ") else "",
             onPick = { i -> step = i.coerceIn(0, (nHits - 1).coerceAtLeast(0)); showStep(res) },   // v0.39.6: tap a row = that match
             onReplaceAll = { onReplace(res, false) },   // v0.42.5: same as the main Replace all (asks "Sure?" first)
-            allLabel = if (confirmAll) "Sure? Replace all" else if (res.err == null && res.count > 0) "Replace all (" + res.count + ")" else "Replace all",
+            allLabel = if (confirmAll) "Sure? Replace all" else if (res.err == null && res.count > 0) "Replace all (" + (if (res.skippedByUser > 0) res.changed else res.count) + ")" else "Replace all",
             onCopy = { copyResult(res) },
-            onPaste = if (copiedOut != null && copiedOut == res.out) ({ pasteCopied() }) else null   // v0.45.0: [Paste] after Copy (same as the main Paste)
+            onPaste = if (copiedOut != null && copiedOut == res.out) ({ pasteCopied() }) else null,   // v0.45.0: [Paste] after Copy (same as the main Paste)
+            onNormal = if (hitCtl) ({ markHit(0) }) else null,      // v0.74.0 (PER HIT)
+            onAsTyped = if (hitCtl) ({ markHit(1) }) else null,
+            onSkip = if (hitCtl) ({ markHit(2) }) else null,
+            hitMark = if (hitCtl) (res.hits.getOrNull(step)?.mark ?: 0) else 0,
+            onReplaceNext = if (setRules == null && !pairMode && res.err == null && nHits > 0) ({ replaceAndNext(res) }) else null   // v0.75.0 (P6)
         )
     }
 

@@ -1,0 +1,13 @@
+HANDOFF_SmartCase_v0.71.0 (paste with HANDOFF.txt + CHANGELOG.txt + PLAN_SmartCase_Next.txt at the start of the next chat)
+=====================================================================================
+WHAT WAS DONE (v0.71.0): Smart case Step 1 = Title Case keeps small words small (of the and a an in on at to for by or nor but as vs per via from with into).
+  Mystery Land of Fire from found "Secret World" + rep "mystery land of fire". See CHANGELOG v0.71.0 for the exact rules.
+HOW IT WORKS: ReplaceEngine.keepCase (typing/ReplaceEngine.java). New helpers SMALL, isSmall, wordList, startsPart. Names mode (Opt.smart) still uses keepCaseNames, untouched.
+TESTS: tools/SmartCaseTest.java (47). Run: java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -sourcepath app/src/main/java -d /tmp/out tools/SmartCaseTest.java && java -cp /tmp/out SmartCaseTest
+STATUS: Java tested on a computer. Kotlin NOT touched in this version; Kotlin of v0.68.0 - v0.70.0 still never compiled by Claude: tell Claude the GitHub build result first.
+NEXT: PLAN_SmartCase_Next.txt Part 1 STEP 2 (Flex separators + Plural / possessive, v0.72.0).
+Phone checklist (Replace tool, Keep chip ON, Find "secret world"):
+ [ ] With "mystery land of fire", text "the Secret World is here": the preview shows "the Mystery Land of Fire is here".
+ [ ] Same text but "the secret world" > "the mystery land of fire" (small), "the SECRET WORLD" > "the MYSTERY LAND OF FIRE" (all caps).
+ [ ] The owner's 4 sentences from v0.70.0 still give the same result.
+ [ ] Keep chip OFF: replacement exactly as typed.

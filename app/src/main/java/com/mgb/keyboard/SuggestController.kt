@@ -112,6 +112,7 @@ class SuggestController(
     private fun refresh() {
         val s = strip ?: return
         if (!s.view.isAttachedToWindow) return
+        if (ReplaceMainKb.active()) { s.set(emptyList(), emptyList(), false); return }   // v0.75.0 (P10): typing into Replace > Find / With: no suggestions (a tap would edit the APP's text)
         if (blocked()) { s.set(emptyList(), emptyList(), false); return }
         if (selE > selS && quick(s)) return   // v0.10.23 (W9): text selected = quick actions (pref qa_on)
         val a = avroWord()
@@ -205,6 +206,7 @@ class SuggestController(
     fun flushLearned() { try { if (prefs.bool("learn_on", false)) LearnStore.flush() } catch (_: Throwable) { } }
 
     private fun pick(w: String) {
+        if (ReplaceMainKb.active()) return   // v0.75.0 (P10)
         try {
             val t = SuggestPlan.toType(curWord, w)
             if (t.isEmpty()) return

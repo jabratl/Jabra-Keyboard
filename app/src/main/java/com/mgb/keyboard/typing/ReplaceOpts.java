@@ -6,13 +6,15 @@ import java.util.List;
 /**
  * v0.42.1 (M1 of PLAN_RP_MINIMAL): pure model of the Find & Replace "Options" floating menu. No Android here (tested by tools/ReplaceOptsTest.java).
  * Rows (like docs/Replace_Tool_Minimal_Mock.html): Match: Match case (Aa), Smart | Text: Keep case, List a|b|c, \n as new line | Never change (N) >.
+ * v0.72.0 / v0.73.0: Flex, Plural and a / an adjust are three more tick rows in the Text group (Text + Word only, default OFF).
  * Smart / List / \n are Text + Word only (Regex mode hides them, same as the old chip rows). Tick rows keep the menu open; "Never change" closes it and opens the page.
  * The Kotlin side (ReplaceSlim.kt + ClipPopover) maps each id to the SAME old state change, then calls the same optChanged().
  */
 public final class ReplaceOpts {
     private ReplaceOpts() { }
 
-    public static final String AA = "aa", SMART = "smart", KEEP = "keep", LIST = "list", NL = "nl", NEVER = "never", HELP = "help";
+    public static final String AA = "aa", SMART = "smart", KEEP = "keep", LIST = "list", NL = "nl", NEVER = "never", HELP = "help",
+        FLEX = "flex", PLURAL = "plural", ARTICLE = "article";   // v0.72.0 / v0.73.0
     public static final int WIDTH_DP = 224;
 
     /** The menu rows for these options. protectCount = size of the never-change list. */
@@ -28,6 +30,9 @@ public final class ReplaceOpts {
         if (plain) {
             l.add(tick(LIST, "List  a|b|c", 1, a.list));
             l.add(tick(NL, "\\n as new line", 1, a.escapes));
+            l.add(tick(FLEX, "Flex  secret-world, spaces", 1, a.flex));          // v0.72.0
+            l.add(tick(PLURAL, "Plural, 's  (Word mode)", 1, a.suffix));       // v0.72.0
+            l.add(tick(ARTICLE, "a / an adjust", 1, a.article));                 // v0.73.0
         }
         l.add(new ClipPop.Item(NEVER, "Never change", null, 2, false, false, Math.max(0, protectCount) + " \u203A"));
         l.add(new ClipPop.Item(HELP, "Help", null, 3, false, false, "\u203A"));   // v0.42.4 (M4): the "?" of the slim top bar lives here
@@ -42,7 +47,7 @@ public final class ReplaceOpts {
     public static int activeCount(ReplaceEngine.Opt o, int protectCount) {
         ReplaceEngine.Opt a = o == null ? new ReplaceEngine.Opt() : o;
         int n = (a.matchCase ? 1 : 0) + (a.keepCase ? 1 : 0);
-        if (a.mode != ReplaceEngine.MODE_REGEX) n += (a.smart ? 1 : 0) + (a.list ? 1 : 0) + (a.escapes ? 1 : 0);
+        if (a.mode != ReplaceEngine.MODE_REGEX) n += (a.smart ? 1 : 0) + (a.list ? 1 : 0) + (a.escapes ? 1 : 0) + (a.flex ? 1 : 0) + (a.suffix ? 1 : 0) + (a.article ? 1 : 0);
         if (protectCount > 0) n++;
         return n;
     }
@@ -55,6 +60,9 @@ public final class ReplaceOpts {
         if (KEEP.equals(id)) { o.keepCase = !o.keepCase; if (o.keepCase) o.matchCase = false; return true; }
         if (LIST.equals(id)) { o.list = !o.list; return true; }
         if (NL.equals(id)) { o.escapes = !o.escapes; return true; }
+        if (FLEX.equals(id)) { o.flex = !o.flex; return true; }          // v0.72.0
+        if (PLURAL.equals(id)) { o.suffix = !o.suffix; return true; }    // v0.72.0
+        if (ARTICLE.equals(id)) { o.article = !o.article; return true; } // v0.73.0
         return false;
     }
 

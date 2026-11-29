@@ -14,6 +14,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.PopupWindow
+import com.mgb.keyboard.typing.FloatPos   // v0.75.0 (P7)
 import com.mgb.keyboard.typing.ReplaceFloat
 
 /**
@@ -62,10 +63,36 @@ class ReplaceFloatWin(private val ctx: Context, private val prefs: JabraPrefs, p
     companion object {
         /** The window of the open Replace panel (one at most). MgbIme calls dismissLive() when the panel is left or the keyboard hides. */
         @JvmStatic var live: ReplaceFloatWin? = null
-        @JvmStatic fun dismissLive() { try { live?.hide() } catch (_: Throwable) { } }
+        @JvmStatic fun dismissLive() { try { live?.hide() } catch (_: Throwable) { }; curTop = -1; curBottom = -1 }
+
+        /** v0.75.0 (P7): the cursor line of the app's text field on the screen (pixels, -1 = unknown). Set by MgbIme.onUpdateCursorAnchorInfo. */
+        @JvmStatic var curTop = -1
+        @JvmStatic var curBottom = -1
+        @JvmStatic fun cursorInfo(top: Int, bottom: Int) { curTop = top; curBottom = bottom; try { live?.autoMove() } catch (_: Throwable) { } }
+        @JvmStatic fun wantsCursor(): Boolean = live != null
+        /** Asks the app for ONE cursor position (the answer comes to MgbIme.onUpdateCursorAnchorInfo). An app that does not answer = the old place above the keyboard. */
+        @JvmStatic fun requestCursor(ic: android.view.inputmethod.InputConnection?) { try { ic?.requestCursorUpdates(android.view.inputmethod.InputConnection.CURSOR_UPDATE_IMMEDIATE) } catch (_: Throwable) { } }
     }
 
     private fun dp(v: Int): Int = JabraTokens.dp(ctx, v)
+
+    // v0.75.0 (P7): the place is remembered per orientation (portrait keeps the old pref names rp_float_x / rp_float_y, landscape uses rp_float_x_l / rp_float_y_l)
+    private fun sfx(): String = try { val dm = ctx.resources.displayMetrics; FloatPos.suffix(dm.widthPixels, dm.heightPixels) } catch (_: Throwable) { "" }
+    private fun kx(): String = "rp_float_x" + sfx()
+    private fun ky(): String = "rp_float_y" + sfx()
+    private var lastKbTop = 0
+
+    /** v0.75.0 (P7): the cursor line of the app's text arrived (or the window was just shown): when the person never moved the window, keep it clear of the text field. */
+    fun autoMove() {
+        try {
+            if (pw == null || shownState == ReplaceFloat.MINI || lastKbTop <= 0) return
+            if (prefs.int(kx(), -1) >= 0 && prefs.int(ky(), -1) >= 0) return   // a place the person chose stays
+            val b = bounds()
+            val h = box?.height?.takeIf { it > 0 } ?: winH
+            val p = FloatPos.firstPlace(curX, winW, h, lastKbTop, curTop, curBottom, b[0], b[1], b[2], b[3], dp(8), dp(6))
+            if (p[0] != curX || p[1] != curY) moveTo(p[0], p[1])
+        } catch (_: Throwable) { }
+    }
 
     fun state(): Int = ReplaceFloat.sanitizeState(prefs.int("rp_float_state", ReplaceFloat.OPEN))
 
@@ -82,7 +109,7 @@ class ReplaceFloatWin(private val ctx: Context, private val prefs: JabraPrefs, p
     }
 
     private fun actionsFor(a: ReplaceFloatView.Actions): ReplaceFloatView.Actions =
-        ReplaceFloatView.Actions(a.onTab, a.onPrev, a.onNext, a.onReplace, a.onUndo, { setState(ReplaceFloat.MINI) }, null, a.notice, a.onPick, a.onReplaceAll, a.allLabel, a.onCopy, { resetAll() }, a.onPaste, { flip("rp_float_tools") }, { flip("rp_float_lock") }, { cycleAlpha() }, { d -> bumpFont(d) }, { flip("rp_float_ctx") }, a.typeCard)   // v0.39.6: no close button (the Float chip closes / opens)
+        ReplaceFloatView.Actions(a.onTab, a.onPrev, a.onNext, a.onReplace, a.onUndo, { setState(ReplaceFloat.MINI) }, null, a.notice, a.onPick, a.onReplaceAll, a.allLabel, a.onCopy, { resetAll() }, a.onPaste, { flip("rp_float_tools") }, { flip("rp_float_lock") }, { cycleAlpha() }, { d -> bumpFont(d) }, { flip("rp_float_ctx") }, a.typeCard, a.onNormal, a.onAsTyped, a.onSkip, a.hitMark, a.onReplaceNext)   // v0.39.6: no close button (the Float chip closes / opens)
 
     private fun content(snap: ReplaceFloat.Snap, tab: Int, a: ReplaceFloatView.Actions, st: Int, w: Int, rows: Int): View {
         val v = ReplaceFloatView(ctx, prefs, feedback)
@@ -147,7 +174,7 @@ class ReplaceFloatWin(private val ctx: Context, private val prefs: JabraPrefs, p
 
     /** Rows that fit: the window (about 130 dp of header + footer + rows) stays under 80% of the screen height (landscape / low screens get fewer rows). */
     private fun fitRows(b: IntArray, rows: Int): Int {
-        val room = ((b[3] - 2 * dp(10)) * 0.8f).toInt() - dp(130 + (if (try { prefs.bool("rp_float_tools", false) } catch (_: Throwable) { false }) 36 else 0))
+        val room = ((b[3] - 2 * dp(10)) * 0.8f).toInt() - dp(130 + (if (try { prefs.bool("rp_float_tools", false) } catch (_: Throwable) { false }) 36 else 0) + (if (lastA?.onSkip != null) 36 else 0))   // v0.74.0: the per hit row is 36 dp more
         val maxR = (room / rowPx()).coerceIn(1, ReplaceFloat.WIN_MAX_ROWS)
         return rows.coerceIn(1, maxR)
     }
@@ -176,8 +203,8 @@ class ReplaceFloatWin(private val ctx: Context, private val prefs: JabraPrefs, p
             val d = ctx.resources.displayMetrics.density
             prefs.setInt("rp_float_w", Math.round(winW / d))
             prefs.setInt("rp_float_rows", rowsNow)
-            prefs.setInt("rp_float_x", curX)
-            prefs.setInt("rp_float_y", curY)
+            prefs.setInt(kx(), curX)
+            prefs.setInt(ky(), curY)
         } catch (_: Throwable) { }
     }
 
@@ -197,14 +224,14 @@ class ReplaceFloatWin(private val ctx: Context, private val prefs: JabraPrefs, p
             curX = c[0]; curY = c[1]
             applySize(nw, nr, nh)
             if (isDefault) saveSize()
-            else { try { prefs.setInt("rp_float_w", 0); prefs.setInt("rp_float_rows", 0); prefs.setInt("rp_float_x", curX); prefs.setInt("rp_float_y", curY) } catch (_: Throwable) { } }
+            else { try { prefs.setInt("rp_float_w", 0); prefs.setInt("rp_float_rows", 0); prefs.setInt(kx(), curX); prefs.setInt(ky(), curY) } catch (_: Throwable) { } }
         } catch (_: Throwable) { }
     }
 
     /** [reset] button: default size AND default place (the first-time place just above the keyboard). */
     fun resetAll() {
         try {
-            prefs.setInt("rp_float_x", -1); prefs.setInt("rp_float_y", -1)
+            prefs.setInt("rp_float_x", -1); prefs.setInt("rp_float_y", -1); prefs.setInt("rp_float_x_l", -1); prefs.setInt("rp_float_y_l", -1)   // v0.75.0 (P7): both places (portrait / landscape)
             prefs.setInt("rp_float_w", 0); prefs.setInt("rp_float_rows", 0)
         } catch (_: Throwable) { }
         hide()
@@ -401,15 +428,15 @@ class ReplaceFloatWin(private val ctx: Context, private val prefs: JabraPrefs, p
             if (curY - b[1] < th) ty = b[1] + m
             val x0 = curX
             val y0 = curY
-            if (tx == x0 && ty == y0) { prefs.setInt("rp_float_x", curX); prefs.setInt("rp_float_y", curY); return }
+            if (tx == x0 && ty == y0) { prefs.setInt(kx(), curX); prefs.setInt(ky(), curY); return }
             val va = ValueAnimator.ofFloat(0f, 1f)
             va.duration = 150
             va.addUpdateListener { try { val t = it.animatedValue as Float; moveTo(x0 + ((tx - x0) * t).toInt(), y0 + ((ty - y0) * t).toInt()) } catch (_: Throwable) { } }
             va.addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) { try { prefs.setInt("rp_float_x", curX); prefs.setInt("rp_float_y", curY) } catch (_: Throwable) { } }
+                override fun onAnimationEnd(animation: Animator) { try { prefs.setInt(kx(), curX); prefs.setInt(ky(), curY) } catch (_: Throwable) { } }
             })
             va.start()
-        } catch (_: Throwable) { try { prefs.setInt("rp_float_x", curX); prefs.setInt("rp_float_y", curY) } catch (_: Throwable) { } }
+        } catch (_: Throwable) { try { prefs.setInt(kx(), curX); prefs.setInt(ky(), curY) } catch (_: Throwable) { } }
     }
 
     /** v0.39.6: after the bubble is released it slides (180 ms) to the left or right edge, whichever is nearer, and the place is saved. */
@@ -422,10 +449,10 @@ class ReplaceFloatWin(private val ctx: Context, private val prefs: JabraPrefs, p
             va.duration = 180
             va.addUpdateListener { try { moveTo(it.animatedValue as Int, curY) } catch (_: Throwable) { } }
             va.addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) { try { prefs.setInt("rp_float_x", curX); prefs.setInt("rp_float_y", curY) } catch (_: Throwable) { } }
+                override fun onAnimationEnd(animation: Animator) { try { prefs.setInt(kx(), curX); prefs.setInt(ky(), curY) } catch (_: Throwable) { } }
             })
             va.start()
-        } catch (_: Throwable) { try { prefs.setInt("rp_float_x", curX); prefs.setInt("rp_float_y", curY) } catch (_: Throwable) { } }
+        } catch (_: Throwable) { try { prefs.setInt(kx(), curX); prefs.setInt(ky(), curY) } catch (_: Throwable) { } }
     }
 
     private fun wire(c: View, st: Int) {
@@ -477,11 +504,12 @@ class ReplaceFloatWin(private val ctx: Context, private val prefs: JabraPrefs, p
             val h = c.measuredHeight
             winW = w; winH = h
             val rl = IntArray(2); anchor.rootView.getLocationOnScreen(rl)
-            val sx = prefs.int("rp_float_x", -1)
-            val sy = prefs.int("rp_float_y", -1)
+            val sx = prefs.int(kx(), -1)
+            val sy = prefs.int(ky(), -1)
             val pos: IntArray = if (sx < 0 || sy < 0) {   // first time: just above the keyboard (bubble at the right edge)
                 val x = if (st == ReplaceFloat.MINI) b[2] - w - margin else (b[2] - w) / 2
-                ReplaceFloat.clamp(x, rl[1] - h - dp(8), w, h, b[0], b[1], b[2], b[3], dp(6))
+                lastKbTop = rl[1]
+                FloatPos.firstPlace(x, w, h, rl[1], curTop, curBottom, b[0], b[1], b[2], b[3], dp(8), dp(6))   // v0.75.0 (P7): above the keyboard AND clear of the text field (no cursor info = the same place as before)
             } else ReplaceFloat.place(sx, sy, w, h, b[0], b[1], b[2], b[3], dp(6))
             curX = pos[0]; curY = pos[1]
             val f = DragFrame()   // v0.39.7: drag from anywhere

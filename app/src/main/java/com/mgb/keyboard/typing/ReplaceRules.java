@@ -151,6 +151,7 @@ public final class ReplaceRules {
                 if (active > MAX_RULES) { fail(rr, active, "more than " + MAX_RULES + " rules"); break; }
                 if (System.currentTimeMillis() > end) { fail(rr, active, "time is up (the rest was skipped)"); break; }
                 ReplaceEngine.Opt oo = o == null ? new ReplaceEngine.Opt() : o.copy();
+                oo.flex = false; oo.suffix = false; oo.article = false; oo.clearHits();   // v0.72.0: a set / pair list runs exactly as written (Flex, Plural, Article and the per-hit choices belong to the Find / With of the panel)
                 String find = r.find, with = r.with;
                 if (r.keep && (r.kind == K_TEXT || r.kind == K_REGEX)) { oo.keepCase = true; oo.matchCase = false; }   // v0.29.0
                 if (r.word && r.kind == K_TEXT) oo.mode = ReplaceEngine.MODE_WORD;

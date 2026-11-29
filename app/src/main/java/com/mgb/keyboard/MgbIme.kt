@@ -187,6 +187,7 @@ class MgbIme : InputMethodService() {
 
     /** v0.1.1: space key = normal space, or double-space period / tab (settings ds_period / ds_tab, default OFF). Not in password / email / URL / number fields. */
     private fun spaceKey() {
+        if (ReplaceMainKb.active()) { typeText(" "); return }   // v0.75.0 (P10): typing into Replace > Find / With: a plain space (no auto-correct, no double-space period: they would edit the APP's text)
         if (try { sg.autoCorrectOnSpace() } catch (_: Throwable) { false }) { try { sg.noteSpace() } catch (_: Throwable) { }; return }   // v0.10.3 (G3.2): typo fixed on space (pref ac_on, default OFF); v0.17.34 (M1): its trailing space counts too
         val done = try { !latinOnly && !pwdField && spaceHelper.handle(currentInputConnection, android.os.SystemClock.uptimeMillis(), bangla) } catch (_: Throwable) { false }
         if (!done) { typeText(" "); try { sg.noteSpace() } catch (_: Throwable) { } }   // v0.17.34 (M1): "word " + , . ! ? removes the space
@@ -582,6 +583,19 @@ class MgbIme : InputMethodService() {
         try { histFlushBuf(); HistStore.finish() } catch (_: Throwable) { }   // v0.20.0 (H1): last word, end the run, save (before pwdField is reset)
         buf.setLength(0)
         pwdField = false   // v0.16.15 (E3): was stuck on after a password field = text copied in other apps was never saved
+    }
+
+    /** v0.75.0 (P7): the cursor line of the app's text (screen pixels) for the floating Replace window (only used while that window is on the screen). */
+    override fun onUpdateCursorAnchorInfo(info: android.view.inputmethod.CursorAnchorInfo?) {
+        try { super.onUpdateCursorAnchorInfo(info) } catch (_: Throwable) { }
+        try {
+            if (info == null || !ReplaceFloatWin.wantsCursor()) return
+            val t = info.insertionMarkerTop; val b = info.insertionMarkerBottom; val x = info.insertionMarkerHorizontal
+            if (t.isNaN() || b.isNaN() || x.isNaN()) return
+            val pts = floatArrayOf(x, t, x, b)
+            info.matrix.mapPoints(pts)
+            ReplaceFloatWin.cursorInfo(Math.min(pts[1], pts[3]).toInt(), Math.max(pts[1], pts[3]).toInt())
+        } catch (_: Throwable) { }
     }
 
     override fun onUpdateSelection(
@@ -1693,7 +1707,7 @@ class MgbIme : InputMethodService() {
         try {
             letterKeys.clear(); numKeys.clear()
             val kb0 = buildKeyboard()
-            val strip0 = if (ReplaceMainKb.active()) { try { rpPanel.mainKbStrip() } catch (_: Throwable) { null } } else null   // v0.68.0 (MAINKB): Find / With strip above the letters
+            val strip0 = if (ReplaceMainKb.active()) { try { ReplaceFloatWin.requestCursor(currentInputConnection) } catch (_: Throwable) { }; try { rpPanel.mainKbStrip() } catch (_: Throwable) { null } } else null   // v0.68.0 (MAINKB): Find / With strip above the letters
             if (strip0 != null) { val w0 = LinearLayout(this); w0.orientation = LinearLayout.VERTICAL; w0.addView(strip0); w0.addView(kb0); c.addView(w0) } else c.addView(kb0)
         } catch (_: Throwable) {
             c.addView(LinearLayout(this))
@@ -1748,6 +1762,7 @@ class MgbIme : InputMethodService() {
 
     private fun showPanel(name: String, forceFade: Boolean = false) {   // v0.48.0: forceFade = fade even though inPanel / shownPanel were pre-set (auto-open of the pad)
         if (name != "replace" && name != "symbols" && name != "numpad") { try { ReplaceMainKb.abort() } catch (_: Throwable) { } }   // v0.68.0 (MAINKB): another panel = the main keyboard stops typing into Find / With (123 / symbols pages keep it)
+        if (name == "replace") { try { ReplaceFloatWin.requestCursor(currentInputConnection) } catch (_: Throwable) { } }   // v0.75.0 (P7): where is the text field? (the floating window keeps clear of it)
         if (name != "replace" && !(ReplaceMainKb.active() && (name == "symbols" || name == "numpad"))) { try { ReplaceFloatWin.dismissLive() } catch (_: Throwable) { } }   // v0.39.3 (FLOAT F4)
         if (name != "format") { try { FormatFloatWin.dismissLive() } catch (_: Throwable) { } }   // v0.45.7
         try { UiKit.closeSelect() } catch (_: Throwable) { }   // v0.19.6 (S7)

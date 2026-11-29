@@ -1,0 +1,24 @@
+HANDOFF_Replace_Variants_v0.74.0 (paste with HANDOFF.txt + CHANGELOG.txt + PLAN_SmartCase_Next.txt at the start of the next chat)
+=====================================================================================
+WHAT WAS DONE (one zip, three versions): PLAN_SmartCase_Next Part 1 steps 2, 3, 4 (step 1 = v0.71.0 was already done).
+  v0.72.0 Flex separators + Plural / possessive ending     (Options menu ticks "Flex", "Plural, 's")
+  v0.73.0 a / an adjust                                      (Options menu tick "a / an adjust")
+  v0.74.0 per hit control [Normal] [As typed] [Skip]         (floating preview window)
+  Exact rules: CHANGELOG.txt, top three entries.
+HOW IT WORKS (all logic in Java, typing/ReplaceEngine.java, tested):
+  Opt: flex, suffix, article (booleans, pack bits 256 / 512 / 1024, default OFF), asTyped / skip (BitSet, 1-based match numbers, NOT packed, copy() clones).
+  run(): per match: skip > hit left alone (still numbered, Hit.mark 2, Result.skippedByUser); asTyped > rep as typed; else keepCase on the found text WITHOUT its ending > carrySeparators (Flex) > withSuffix (Plural) > article (extends the match start back over "a " / "an " only when the article really changes).
+  compile(): Flex = flexBody() (inner spaces of Find become [\s\u00A0...\-_]+); Plural = optional named group jsfx before the Word-mode lookahead.
+  ReplaceOpts.java: 3 new tick rows (Text group). ReplaceHelp.java: help lines. ReplaceRules.run: switches Flex / Plural / Article and the hit marks OFF for sets and pair lists.
+  Kotlin (thin): ReplaceFloatView.kt (Actions + hitRow), ReplaceFloatWin.kt (actionsFor, fitRows), ReplacePanel.kt (ovKey in calc(), markHit(), floatActions).
+TESTS: tools/ReplaceFlexTest.java (75), ReplaceArticleTest.java (72), ReplaceHitControlTest.java (31), ReplaceOptsTest.java updated (menu ids), SmartCaseTest.java (47, unchanged). Run: bash tools/run_tests.sh
+  Result here: 192 / 194 green. Red: SectionPlanTest, SettingsHelpTest = older than this patch (pad settings rows), not Replace. Fix them in their own small patch.
+STATUS: Java tested on a computer. Kotlin NOT compiled, phone NOT tested. If GitHub is red look first at ReplaceFloatView.kt (hitRow, Actions), ReplacePanel.kt (calc, markHit, floatActions), ReplaceFloatWin.kt (actionsFor).
+NEXT: PLAN_SmartCase_Next.txt Part 2, suggested order P1, P3, P4, P6, P5, P2, P7, P10, P9, P8 (and the small known-limits list at the top of the plan).
+
+PHONE CHECKLIST (Replace tool; Find "secret world", With "mystery world", Keep chip ON; Options menu = "Options" button)
+ FLEX   [ ] Options > tick "Flex". Text: "the secret-world, the secret_world, the Secret   World, the secret(new line)world, the secretworld". The preview shows 4 hits (secretworld is NOT a hit); Replace all keeps - _ spaces / new line: Mystery-World style as the look says.
+ PLURAL [ ] Mode Word, Options > tick "Plural, 's". Text: "secret worlds, the secret world's door, the secret worlds' doors". With "mystery land": mystery lands, mystery land's, mystery lands'. With "mystery city": mystery cities.
+ A / AN [ ] Options > tick "a / an adjust". Find "orange", With "banana", text "an orange, An orange, an orange": a banana, A banana, a banana. Find "day" With "hour", text "a day": an hour. "and orange" / "than orange" stay.
+ PER HIT[ ] Keep ON, text with 4 sentences (Secret world isn't ..., the secret world, the Secret world, the SECRET WORLD), With "Mystery World". Open the floating window, tap the 3rd hit, tap [As typed]: the row shows "Mystery World". Tap the 2nd hit, tap [Skip]: it stays "secret world", the status line says "1 skipped by you", the button says "Replace all (3)". Replace all: only the right ones change. Change With by one letter: the choices are forgotten (all Normal again).
+ NOTHING NEW CHANGES when all three Options ticks are OFF and no hit choice is set: same results as v0.71.0.
