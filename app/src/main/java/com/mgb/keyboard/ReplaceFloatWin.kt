@@ -82,7 +82,7 @@ class ReplaceFloatWin(private val ctx: Context, private val prefs: JabraPrefs, p
     }
 
     private fun actionsFor(a: ReplaceFloatView.Actions): ReplaceFloatView.Actions =
-        ReplaceFloatView.Actions(a.onTab, a.onPrev, a.onNext, a.onReplace, a.onUndo, { setState(ReplaceFloat.MINI) }, null, a.notice, a.onPick, a.onReplaceAll, a.allLabel, a.onCopy, { resetAll() }, a.onPaste, { flip("rp_float_tools") }, { flip("rp_float_lock") }, { cycleAlpha() }, { d -> bumpFont(d) }, { flip("rp_float_ctx") })   // v0.39.6: no close button (the Float chip closes / opens)
+        ReplaceFloatView.Actions(a.onTab, a.onPrev, a.onNext, a.onReplace, a.onUndo, { setState(ReplaceFloat.MINI) }, null, a.notice, a.onPick, a.onReplaceAll, a.allLabel, a.onCopy, { resetAll() }, a.onPaste, { flip("rp_float_tools") }, { flip("rp_float_lock") }, { cycleAlpha() }, { d -> bumpFont(d) }, { flip("rp_float_ctx") }, a.typeCard)   // v0.39.6: no close button (the Float chip closes / opens)
 
     private fun content(snap: ReplaceFloat.Snap, tab: Int, a: ReplaceFloatView.Actions, st: Int, w: Int, rows: Int): View {
         val v = ReplaceFloatView(ctx, prefs, feedback)
@@ -440,7 +440,7 @@ class ReplaceFloatWin(private val ctx: Context, private val prefs: JabraPrefs, p
      * State closed = the window is removed and true is returned.
      */
     fun show(anchor: View, snap: ReplaceFloat.Snap, tab: Int, a: ReplaceFloatView.Actions): Boolean {
-        val st = state()
+        val st = if (a.typeCard != null) ReplaceFloat.OPEN else state()   // v0.69.0 (MAINKB 3): while the main keyboard types the window is always open (its card has the buttons)
         if (st == ReplaceFloat.CLOSED) { hide(); return true }
         try {
             if (anchor.windowToken == null) return false

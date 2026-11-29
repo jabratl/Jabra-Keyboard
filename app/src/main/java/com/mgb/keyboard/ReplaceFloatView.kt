@@ -52,7 +52,8 @@ class ReplaceFloatView(private val ctx: Context, private val prefs: JabraPrefs, 
         val onLock: (() -> Unit)? = null,         // v0.45.0: tools row: lock the place (no drag; resize and buttons still work)
         val onAlpha: (() -> Unit)? = null,        // v0.45.0: tools row: 100% / 80% / 60% see-through
         val onFont: ((Int) -> Unit)? = null,      // v0.45.0: tools row: A- / A+ (-1 / +1)
-        val onCtx: (() -> Unit)? = null           // v0.45.0: tools row (pair list): lines (counts) <-> text rows with the real text around
+        val onCtx: (() -> Unit)? = null,
+        val typeCard: ReplaceMainKb.Card? = null   // v0.69.0 (MAINKB 3): the typing card (typed line + buttons) while the main keyboard types           // v0.45.0: tools row (pair list): lines (counts) <-> text rows with the real text around
     )
 
     private val AMBER: Int = 0xFFF9A825.toInt()
@@ -327,6 +328,45 @@ class ReplaceFloatView(private val ctx: Context, private val prefs: JabraPrefs, 
     }
 
     /** The window. [tab] = 0 Before, 1 After, 2 Changes (sanitized). Throws only when nothing could be built (caller = old inline preview). */
+    /** v0.69.0 (MAINKB 3): the typed line and its buttons, in the window (they used to sit beside the small keyboard). */
+    private fun typeCardView(c: ReplaceMainKb.Card): View {
+        val col = LinearLayout(ctx)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(0, dp(2), 0, dp(2))
+        val line = LinearLayout(ctx)
+        line.orientation = LinearLayout.HORIZONTAL
+        line.gravity = Gravity.CENTER_VERTICAL
+        val lab = tv(JabraTokens.T_BTN, dim(), true)
+        lab.text = c.label
+        lab.setPadding(dp(4), 0, dp(6), 0)
+        line.addView(lab)
+        val v = TextView(ctx)
+        v.textSize = 15f
+        v.setTextColor(ink())
+        v.maxLines = 2
+        v.ellipsize = TextUtils.TruncateAt.END
+        v.text = c.value
+        v.setPadding(dp(8), dp(6), dp(8), dp(6))
+        try { v.background = shape(Color.TRANSPARENT, JabraTokens.cardStroke(prefs, false, false), JabraTokens.R_SM) } catch (_: Throwable) { }
+        v.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        line.addView(v)
+        c.valueView = v
+        col.addView(line)
+        for (r in c.rows) {
+            val row = LinearLayout(ctx)
+            row.orientation = LinearLayout.HORIZONTAL
+            for (b in r) {
+                val btn: Button = if (b.primary) primary(b.label) { b.onClick() } else UiKit.btn(ctx, prefs, b.label, 1f, 36, 12f, feedback) { b.onClick() }
+                val lp = LinearLayout.LayoutParams(0, dp(36), if (b.primary) 1.5f else 1f)
+                lp.setMargins(dp(2), dp(2), dp(2), dp(2))
+                btn.layoutParams = lp
+                row.addView(btn)
+            }
+            col.addView(row)
+        }
+        return col
+    }
+
     fun window(snap: ReplaceFloat.Snap, tab: Int, a: Actions, rows: Int = 0): View {
         val box = LinearLayout(ctx)
         box.orientation = LinearLayout.VERTICAL
@@ -338,11 +378,13 @@ class ReplaceFloatView(private val ctx: Context, private val prefs: JabraPrefs, 
         head.gravity = Gravity.CENTER_VERTICAL
         head.tag = "rf_header"   // F3: the drag listener goes on this view
         head.addView(grip())
+        val tc = a.typeCard   // v0.69.0 (MAINKB 3)
+        val only = tc != null && tc.only
         val title = tv(JabraTokens.T_BTN, ink(), true)
-        title.text = "Preview"
+        title.text = if (only) "Type" else "Preview"
         head.addView(title)
         val warn = snap.err && a.notice.isEmpty()
-        head.addView(pill(if (a.notice.isNotEmpty()) a.notice else snap.count, warn))
+        if (!only) head.addView(pill(if (a.notice.isNotEmpty()) a.notice else snap.count, warn))
         val sp = View(ctx)
         sp.layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
         head.addView(sp)
@@ -351,13 +393,15 @@ class ReplaceFloatView(private val ctx: Context, private val prefs: JabraPrefs, 
         val rs = a.onReset
         if (rs != null) head.addView(iconBtn("\u21BA", "Reset size and place") { rs() })   // v0.44.0
         val mn = a.onMinimize
-        if (mn != null) head.addView(iconBtn("\u2013", "Minimize") { mn() })
+        if (mn != null && tc == null) head.addView(iconBtn("\u2013", "Minimize") { mn() })   // v0.69.0: no minimize / close while typing (the buttons of the typing card live here)
         val cl = a.onClose
-        if (cl != null) head.addView(iconBtn("\u2715", "Close") { cl() })
+        if (cl != null && tc == null) head.addView(iconBtn("\u2715", "Close") { cl() })
         box.addView(head)
+        if (tc != null) box.addView(typeCardView(tc))   // v0.69.0 (MAINKB 3)
 
         val simple = mn != null
         if (simple) box.setPadding(dp(6), dp(2), dp(6), dp(8))   // v0.44.0: room for the corner resize marks
+        if (only) return box   // v0.69.0: project fields: the card is all there is
         // v0.39.6: the FLOATING window is the simple one (no tabs, 2 rows, one line per match); the inline test card keeps the tabs
         if (!simple) box.addView(tabs(tab, a))
         else { val tr = try { toolsRow(snap, a) } catch (_: Throwable) { null }; if (tr != null) box.addView(tr) }   // v0.45.0
