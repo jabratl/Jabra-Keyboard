@@ -1,3 +1,9 @@
+v0.83.0 - COMPACT Replace look is now the DEFAULT (PLAN_Compact_Replace_UI step C5, decision D5). The owner tested PHONE LIST 1 / 2 / 3: all OK.
+- NOW: everybody who never touched the switch gets the compact Replace screen, the compact Project terms screen and the project switcher. Whoever turned it OFF (Classic look) keeps OFF: a stored value always wins.
+- The switch stays: "?" page > Compact look, and "Classic look" in the dots popover of screen 1. Any exception while building a compact view still falls back to the old look.
+- Code: ReplaceCompactPlan.DEFAULT_ON = true (+ test), ReplacePanel.compactOn and ProjectUi.compactOn read it. app/build.gradle.kts = 0.83.0. No storage key changed.
+- NOT compiled here (Kotlin) but the change is one constant. Rollback: DEFAULT_ON = false.
+
 v0.82.0 - C5 POLISH of the compact Replace look (PLAN_Compact_Replace_UI step C5). Default stays OFF (see below).
 - WHY: the compact screens (v0.79 - v0.81) must survive landscape, a big system font and TalkBack before they can become the default.
 - NOW: (1) Landscape: the status line of screen 1 loses its words (Undo / Copy / scope links stay) unless a message is waiting; screen 2 hides the status line and the field preview (as the old screen hid its preview card); the term list gets a smaller bonus (ReplaceCompactPlan.listBonusDp). (2) Big font: Find / With rows, the add row, term rows, the status lines use a MINIMUM height (44 / 38 / 28 dp) and grow instead of cutting text. (3) TalkBack: every icon button, the project chip, the segments, the term rows ("wrong +2 -> right"), the status line and the project rows have a spoken description. (4) Theme: the pill number / links use JabraTokens link colours, the selected segment uses ACCENT_SOFT with ON_ACCENT_SOFT ink, ticks and Delete use ACCENT / WARN: no mock colour anywhere.

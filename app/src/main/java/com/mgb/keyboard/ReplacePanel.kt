@@ -2035,7 +2035,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
     private var cleanMenu = false
     private var cleanBuilt = false
     private fun cleanOn(): Boolean = try { prefs.bool("rp_clean", true) } catch (_: Throwable) { true }
-    private fun compactOn(): Boolean = try { prefs.bool(ReplaceCompactPlan.PREF, false) } catch (_: Throwable) { false }   // v0.78.0 (C1): default OFF
+    private fun compactOn(): Boolean = try { prefs.bool(ReplaceCompactPlan.PREF, ReplaceCompactPlan.DEFAULT_ON) } catch (_: Throwable) { false }   // v0.78.0 (C1): default OFF
 
     private var cleanOpts = false   // v0.65.0: the collapsible [Text | Word | Regex] [Aa] [Smart] line under the Find card (closed by default)
 

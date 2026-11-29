@@ -205,4 +205,7 @@ public final class ReplaceCompactPlan {
 
     /** Pref key of the compact look (default OFF in v0.79 / v0.80). */
     public static final String PREF = "rp_compact";
+
+    /** v0.83.0 (C5 default): the compact look is ON for everybody who never touched the switch (a stored OFF stays OFF). */
+    public static final boolean DEFAULT_ON = true;
 }

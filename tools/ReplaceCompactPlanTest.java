@@ -121,6 +121,8 @@ public class ReplaceCompactPlanTest {
         t("project fix label", ReplaceCompactPlan.projectFixLabel(4, true).equals("Fix 4 in field") && ReplaceCompactPlan.projectFixLabel(0, true).equals("Nothing to fix in field") && ReplaceCompactPlan.projectFixLabel(-1, true).equals("Fix with project") && ReplaceCompactPlan.projectFixLabel(-1, false).equals("Nothing to fix in field"));
         t("list bonus", ReplaceCompactPlan.listBonusDp(false) == 70 && ReplaceCompactPlan.listBonusDp(true) == 40);
 
+        t("compact look is the default (v0.83.0)", ReplaceCompactPlan.DEFAULT_ON);
+
         System.out.println("ReplaceCompactPlanTest: " + ok + " ok, " + bad + " failed");
         if (bad > 0) System.exit(1);
     }

@@ -665,7 +665,7 @@ class ProjectUi(private val ctx: Context, private val prefs: JabraPrefs, private
     // Screen 2 = [<] [project v] [dots] / [Terms | Keep as is] [search] / add row / one-line term rows / Fix bar / status line. Screen 3 = the project switcher.
     // Pieces = ProjectCompact.kt, texts / counts = typing/ReplaceCompactPlan.java, popovers = ReplaceCompactPop.kt.
 
-    private fun compactOn(): Boolean = try { prefs.bool(ReplaceCompactPlan.PREF, false) } catch (_: Throwable) { false }
+    private fun compactOn(): Boolean = try { prefs.bool(ReplaceCompactPlan.PREF, ReplaceCompactPlan.DEFAULT_ON) } catch (_: Throwable) { false }
 
     private fun closeCpop() { cpop = 0; try { ReplaceCompactPop.dismiss(false) } catch (_: Throwable) { } }
 
