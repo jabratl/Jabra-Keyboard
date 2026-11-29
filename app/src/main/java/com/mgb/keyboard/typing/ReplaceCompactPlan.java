@@ -122,6 +122,87 @@ public final class ReplaceCompactPlan {
         return H_PAD + H_BAR + H_GAP + H_FIELD + H_GAP + H_FIELD + H_GAP + H_BAR + H_GAP_SMALL + H_STATUS + H_PAD;
     }
 
+    // ------------------------------------------------------------------ v0.80.0 (C3) / v0.81.0 (C4): Project screens (terms, switcher)
+
+    /** Characters of the field text shown in the status line of screen 2. */
+    public static final int SNIPPET_MAX = 14;
+    public static final String ADD_HINT_EDIT = "Editing a term. Tap Save, or x to cancel.";
+    public static final String SWITCH_NOTE = "Hold a project, or tap the dots, to rename / delete.";
+    public static final String SWITCH_NONE = "No project yet. Tap New project.";
+    public static final String ROW_RENAME = "Rename";
+
+    /** First SNIPPET_MAX characters of the field text on one line (new lines / tabs -> space, trimmed), cut with an ellipsis. "" when blank. */
+    public static String fieldSnippet(String text) {
+        try {
+            if (text == null) return "";
+            String t = text.replace('\n', ' ').replace('\r', ' ').replace('\t', ' ').trim();
+            if (t.length() == 0) return "";
+            if (t.length() <= SNIPPET_MAX) return t;
+            int cut = SNIPPET_MAX;
+            if (Character.isHighSurrogate(t.charAt(cut - 1))) cut--;
+            return t.substring(0, cut).trim() + "\u2026";
+        } catch (Throwable e) { return ""; }
+    }
+
+    /**
+     * Status line of screen 2 (Terms tab): Field: "btw," . Whole words (check) . N to fix.
+     * hits &lt; 0 = not counted (very long text): no number. Empty field = "Field is empty". Never null.
+     */
+    public static String projectStatus(String fieldText, int hits, boolean wholeWords) {
+        try {
+            String sn = fieldSnippet(fieldText);
+            StringBuilder b = new StringBuilder();
+            if (sn.length() == 0) b.append("Field is empty");
+            else b.append("Field: \u201C").append(sn).append("\u201D");
+            if (wholeWords) b.append(DOT).append("Whole words \u2713");
+            if (sn.length() > 0 && hits > 0) b.append(DOT).append(hits).append(" to fix");
+            return b.toString();
+        } catch (Throwable e) { return ""; }
+    }
+
+    /** Status line of the Keep as is tab. */
+    public static String keepStatus(int n) {
+        return n <= 0 ? "Nothing kept yet" : n + (n == 1 ? " name" : " names") + " kept as is";
+    }
+
+    /** The status line can be tapped to open the field preview only when there is field text. */
+    public static boolean previewAvailable(String fieldText) {
+        try { return fieldText != null && fieldText.trim().length() > 0; } catch (Throwable e) { return false; }
+    }
+
+    /** Add row: the hint under it shows only while the person is typing / editing, or when a message is waiting (A4). */
+    public static boolean showAddHint(boolean typed, boolean editing, String note) {
+        try { return typed || editing || (note != null && note.trim().length() > 0); } catch (Throwable e) { return false; }
+    }
+
+    /** Label of the Delete row in the row menu of the project switcher (two steps). */
+    public static String rowDeleteLabel(boolean armed) { return armed ? "Sure? Delete" : "Delete\u2026"; }
+
+    /** Dots menu of the Keep as is tab: label of Clear (two steps). */
+    public static String keepClearLabel(boolean armed) { return armed ? "Sure? Clear all" : "Clear all"; }
+
+    /** "New project" row of the switcher: typed name = "Create ...". */
+    public static String newProjectLabel(String typed) {
+        try { String t = typed == null ? "" : typed.trim(); return t.length() == 0 ? "New project" : "Create \u201C" + t + "\u201D"; } catch (Throwable e) { return "New project"; }
+    }
+
+    /** Fix bar of screen 2 (A4 row 5). hits &lt; 0 = not counted. */
+    public static String projectFixLabel(int hits, boolean hasTerms) {
+        if (hits < 0) return hasTerms ? "Fix with project" : "Nothing to fix in field";
+        return hits > 0 ? "Fix " + hits + " in field" : "Nothing to fix in field";
+    }
+
+    /** The term list may be taller than the old one: the compact screen uses about 90 dp less for the other rows. */
+    public static int listBonusDp(boolean landscape) { return landscape ? 40 : 70; }
+
+    /** Height (dp) of the fixed rows of screen 2 without the term list: pad + bar + seg + add + fix + status. Used by the test for the budget. */
+    public static int screen2FixedHeightDp() {
+        return H_PAD + H_BAR + H_GAP + H_BAR + H_GAP + H_FIELD + H_GAP + H_BAR + H_GAP_SMALL + H_STATUS + H_PAD;
+    }
+
+    /** One term row = 38 dp, gap 5 dp (A4). */
+    public static final int H_TERM = 38, H_TERM_GAP = 5;
+
     /** Pref key of the compact look (default OFF in v0.79 / v0.80). */
     public static final String PREF = "rp_compact";
 }

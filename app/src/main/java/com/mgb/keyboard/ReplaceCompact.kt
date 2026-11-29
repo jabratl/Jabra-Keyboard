@@ -181,7 +181,8 @@ object ReplaceCompact {
         vv.setOnClickListener { v -> fe(v); try { onTap() } catch (_: Throwable) { } }
         r.addView(vv, lp(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         for (v in right) r.addView(v)
-        r.layoutParams = lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, ReplaceCompactPlan.H_FIELD), 0f, dp(ctx, 3), dp(ctx, 3), dp(ctx, 3), dp(ctx, 3))
+        r.minimumHeight = dp(ctx, ReplaceCompactPlan.H_FIELD)   // v0.82.0 (C5): a MINIMUM, so a big system font makes the row taller instead of cutting the text
+        r.layoutParams = lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0f, dp(ctx, 3), dp(ctx, 3), dp(ctx, 3), dp(ctx, 3))
         return r
     }
 
@@ -287,7 +288,8 @@ object ReplaceCompact {
         r.addView(link(ctx, p, host, scopeLabel + " \u25BE", "Scope: " + scopeLabel, onScope))
         if (undoLabel != null) r.addView(link(ctx, p, host, "\u21B6 " + undoLabel, "Undo", onUndo))
         r.addView(link(ctx, p, host, rightLabel, rightLabel, onRight))
-        r.layoutParams = lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, ReplaceCompactPlan.H_STATUS), 0f, 0, dp(ctx, 1), 0, 0)
+        r.minimumHeight = dp(ctx, ReplaceCompactPlan.H_STATUS)   // v0.82.0 (C5): minimum, grows with a big font
+        r.layoutParams = lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0f, 0, dp(ctx, 1), 0, 0)
         return r
     }
 }

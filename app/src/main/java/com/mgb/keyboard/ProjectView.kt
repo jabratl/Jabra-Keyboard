@@ -21,6 +21,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.mgb.keyboard.typing.FixNames
 import com.mgb.keyboard.typing.ProjectPlan
+import com.mgb.keyboard.typing.ReplaceCompactPlan   // v0.80.0 (C3)
 
 /**
  * v0.66.0 (PROJECT 3): the Project screen is drawn like docs/project-screen-mock.html. Logic (rows, counts, labels) = typing/FixNames.java + typing/ProjectPlan.java (tested).
@@ -87,6 +88,7 @@ class ProjectUi(private val ctx: Context, private val prefs: JabraPrefs, private
         // v0.67.0 (RENAME): hold a project in the list = Rename / Delete (also for a project that is not active)
         fun deleteProject(name: String): String = ""   // delete this project with its terms and Keep as is names (the list asks twice)
         fun startRename(name: String) { }              // open the mini keyboard (typing code 16) with this name; Rename saves it
+        fun clearQuery() { }                           // v0.80.0 (C3): empty the search box (the compact look closes the search with its x)
     }
 
 
@@ -97,7 +99,11 @@ class ProjectUi(private val ctx: Context, private val prefs: JabraPrefs, private
     private var menuFor = ""                      // v0.67.0: the project that was held in the list (its row shows Rename / Delete)
     private var delProj = ""                      // v0.67.0: the project whose Delete was tapped once
 
-    fun open() { tab = 1; popOpen = false; delAsk = ""; pendingFrom = null; menuFor = ""; delProj = "" }
+    private var searchOpen = false                // v0.80.0 (C3): compact look: the search box is shown (search icon)
+    private var previewOpen = false               // v0.80.0 (C3): compact look: the status line was tapped, the field text card is shown under it
+    private var cpop = 0                          // v0.80.0 (C3): 0 = no popover, 1 = dots menu, 2 = project row menu (ReplaceCompactPop)
+
+    fun open() { tab = 1; popOpen = false; delAsk = ""; pendingFrom = null; menuFor = ""; delProj = ""; searchOpen = false; previewOpen = false; closeCpop() }
     fun showNovels() { popOpen = true }
 
     /** A ScrollView that keeps the drag for itself (the Replace panel around it may scroll too; without this the list could not be scrolled). */
@@ -228,6 +234,13 @@ class ProjectUi(private val ctx: Context, private val prefs: JabraPrefs, private
 
     // ---------------------------------------------------------------- the screen
     fun build(): View {
+        if (compactOn()) {   // v0.80.0 (C3) / v0.81.0 (C4): the COMPACT Project screens (pref rp_compact, default OFF); any problem = the old screen below
+            try { return buildCompact() } catch (_: Throwable) { closeCpop() }
+        }
+        return buildOld()
+    }
+
+    private fun buildOld(): View {
         val root = LinearLayout(ctx)
         root.orientation = LinearLayout.VERTICAL
         try { JabraThemes.paint(prefs, root) } catch (_: Throwable) { root.setBackgroundColor(Color.parseColor("#DDDDDD")) }
@@ -646,5 +659,202 @@ class ProjectUi(private val ctx: Context, private val prefs: JabraPrefs, private
         sv.addView(box)
         card.addView(sv)
         root.addView(card)
+    }
+    // ================================================================== v0.80.0 (C3) / v0.81.0 (C4 of PLAN_Compact_Replace_UI): the COMPACT Project screens
+    // Same data, same Api callbacks and same state as the old screen (this is a second way to draw it; buildOld() is NOT changed).
+    // Screen 2 = [<] [project v] [dots] / [Terms | Keep as is] [search] / add row / one-line term rows / Fix bar / status line. Screen 3 = the project switcher.
+    // Pieces = ProjectCompact.kt, texts / counts = typing/ReplaceCompactPlan.java, popovers = ReplaceCompactPop.kt.
+
+    private fun compactOn(): Boolean = try { prefs.bool(ReplaceCompactPlan.PREF, false) } catch (_: Throwable) { false }
+
+    private fun closeCpop() { cpop = 0; try { ReplaceCompactPop.dismiss(false) } catch (_: Throwable) { } }
+
+    private fun compactListArea(): ScrollView {
+        val sv = NestedScroll(ctx)
+        sv.isVerticalScrollBarEnabled = false
+        val h = ProjectPlan.listHeightDp(try { host.keyHeightDp() } catch (_: Throwable) { 48 }) + ReplaceCompactPlan.listBonusDp(landscape())
+        sv.layoutParams = lp(MATCH, dp(if (h < 56) 56 else h), 0f, 0, 2, 0, 3)
+        return sv
+    }
+
+    /** The popover under the dots button: Terms tab = Whole words (tick) / Paste list; Keep as is tab = + Clipboard / + Selection / Clear all. */
+    private fun showDots(anchor: View, nKeep: Int) {
+        try {
+            if (cpop == 1 && ReplaceCompactPop.isOpen()) { closeCpop(); return }
+            if (!com.mgb.keyboard.typing.ClipPop.reopenGuard(android.os.SystemClock.uptimeMillis(), ReplaceCompactPop.lastDismiss())) return
+            val rows = ArrayList<ReplaceCompactPop.Row>()
+            if (tab == 2) {
+                rows.add(ReplaceCompactPop.Row("+ Clipboard", null, false) { closeCpop(); api.clearToast(); api.keepClipboard() })
+                rows.add(ReplaceCompactPop.Row("+ Selection", null, false) { closeCpop(); api.clearToast(); api.keepSelection() })
+                if (nKeep > 0) rows.add(ReplaceCompactPop.Row(ReplaceCompactPlan.keepClearLabel(api.keepClearAsk()), null, true) { closeCpop(); api.keepClear() })
+            } else {
+                rows.add(ReplaceCompactPop.Row("Whole words", api.wholeWord(), false) { closeCpop(); api.setWholeWord(!api.wholeWord()) })
+                rows.add(ReplaceCompactPop.Row("Paste list", null, false) { closeCpop(); api.clearToast(); api.pasteTerms() })
+            }
+            val live = ReplaceCompactPop.menuContent(ctx, prefs, host, rows)
+            cpop = 1
+            if (!ReplaceCompactPop.show(anchor, prefs, live.view, ReplaceCompactPop.K_MENU) { if (cpop == 1) { cpop = 0 } }) cpop = 0
+        } catch (_: Throwable) { closeCpop() }
+    }
+
+    /** Row menu of the project switcher (tap the dots or hold a row): Rename / Delete... (second tap on "Sure? Delete" deletes, as before). */
+    private fun showRowMenu(anchor: View, name: String) {
+        try {
+            val armed = delProj == name
+            val rows = ArrayList<ReplaceCompactPop.Row>()
+            rows.add(ReplaceCompactPop.Row(ReplaceCompactPlan.ROW_RENAME, null, false) { closeCpop(); delProj = ""; pendingFrom = null; api.clearToast(); api.startRename(name) })
+            rows.add(ReplaceCompactPop.Row(ReplaceCompactPlan.rowDeleteLabel(armed), null, true) {
+                if (armed) { closeCpop(); delProj = ""; api.clearToast(); api.deleteProject(name) }
+                else { delProj = name; showRowMenu(anchor, name) }
+            })
+            val live = ReplaceCompactPop.menuContent(ctx, prefs, host, rows)
+            cpop = 2
+            if (!ReplaceCompactPop.show(anchor, prefs, live.view, ReplaceCompactPop.K_MENU) { if (cpop == 2) { cpop = 0; delProj = "" } }) { cpop = 0; delProj = "" }
+        } catch (_: Throwable) { closeCpop(); delProj = "" }
+    }
+
+    private fun buildCompact(): View {
+        val root = LinearLayout(ctx)
+        root.orientation = LinearLayout.VERTICAL
+        try { JabraThemes.paint(prefs, root) } catch (_: Throwable) { root.setBackgroundColor(Color.parseColor("#DDDDDD")) }
+        root.setPadding(dp(5), dp(5), dp(5), dp(5))   // 5 dp + 3 dp margin of every row = the 8 dp panel padding of the mock
+        if (cpop == 0) { try { ReplaceCompactPop.dismiss(false) } catch (_: Throwable) { } }
+        val novel = api.novel()
+        val pf = pendingFrom
+        if (pf != null && novel.isNotEmpty() && !novel.equals(pf, true)) { popOpen = false; tab = 1; pendingFrom = null }
+
+        val rows: List<FixNames.Row> = if (novel.isEmpty()) ArrayList<FixNames.Row>() else try { FixNames.rows(novel, api.setNames(), api.setTexts()) } catch (_: Throwable) { ArrayList<FixNames.Row>() }
+        val protect = api.protect()
+        val text = try { api.text() } catch (_: Throwable) { "" }
+        val scan: FixNames.Scan? = try { if (rows.isEmpty() || text.isEmpty() || text.length > 30000) null else FixNames.scan(text, rows, null, protect, null, null) } catch (_: Throwable) { null }
+        val hits = if (scan != null) scan.hits else if (rows.isEmpty() || text.isEmpty()) 0 else -1
+
+        val switcher = popOpen || novel.isEmpty()
+        root.addView(ProjectCompact.header(ctx, prefs, host, novel, if (switcher && novel.isNotEmpty()) "Close the project list" else "Back to Replace",
+            { closeCpop(); if (switcher && novel.isNotEmpty()) { popOpen = false; delAsk = ""; delProj = ""; api.clearToast(); api.refresh() } else { api.back() } },
+            { closeCpop(); popOpen = !popOpen; delAsk = ""; delProj = ""; api.clearToast(); api.refresh() },
+            if (switcher) null else ({ v -> showDots(v, protect.size) })))
+        if (switcher) { compactSwitcher(root, novel); return root }
+
+        val searchShown = tab == 1 && (searchOpen || api.query().isNotEmpty())
+        root.addView(ProjectCompact.segRow(ctx, prefs, host, rows.size, protect.size, tab, searchShown,
+            { t -> closeCpop(); tab = t; delAsk = ""; searchOpen = false; api.clearToast(); api.refresh() },
+            {
+                closeCpop()
+                if (tab != 1) { tab = 1; searchOpen = true }
+                else if (searchShown) { searchOpen = false; api.clearQuery() }
+                else searchOpen = true
+                api.refresh()
+            }))
+        if (searchShown) root.addView(ProjectCompact.searchBox(ctx, prefs, host, api.query(), { api.type(12) }, { searchOpen = false; api.clearQuery(); api.refresh() }))
+
+        if (tab == 2) compactKeep(root, protect) else compactTerms(root, rows, scan)
+        root.addView(compactFixSlot(hits, rows.isNotEmpty()))
+
+        if (!landscape()) {
+            val status = if (tab == 2) ReplaceCompactPlan.keepStatus(protect.size) else ReplaceCompactPlan.projectStatus(text, hits, api.wholeWord())
+            val canOpen = tab == 1 && ReplaceCompactPlan.previewAvailable(text)
+            root.addView(ProjectCompact.statusLine(ctx, prefs, host, status, canOpen, previewOpen && canOpen) { previewOpen = !previewOpen; api.refresh() })
+            if (previewOpen && canOpen) root.addView(previewCard(text, scan, hits))
+        }
+        return root
+    }
+
+    // ---------------------------------------------------------------- compact Terms tab
+    private fun compactTerms(root: LinearLayout, rows: List<FixNames.Row>, scan: FixNames.Scan?) {
+        val editKey = api.editKey()
+        val editing = editKey.isNotEmpty()
+        val typedLine = api.pairInput()
+        val typed = typedLine.isNotEmpty()
+        root.addView(ProjectCompact.addRow(ctx, prefs, host, "wrong; wrong => right", typedLine, editing, acc,
+            { api.clearToast(); api.type(15) },
+            { api.clearToast(); if (api.pairInput().trim().isEmpty()) api.type(15) else api.commitPair() },
+            if (typed || editing) ({ api.clearPair() }) else null))
+        val raw = api.toast()
+        val note = if (ProjectPlan.isFixed(raw) && api.canUndo()) "" else ProjectPlan.toastText(raw)
+        if (ReplaceCompactPlan.showAddHint(typed, editing, note)) {
+            val txt = if (note.isNotEmpty()) note else if (editing) ReplaceCompactPlan.ADD_HINT_EDIT else ProjectPlan.hint(false, "")
+            root.addView(ProjectCompact.note(ctx, prefs, txt, if (ProjectPlan.isProblem(note)) redInk() else 0))
+        }
+
+        val sv = compactListArea()
+        val col = LinearLayout(ctx)
+        col.orientation = LinearLayout.VERTICAL
+        val q = api.query().trim().lowercase()
+        var shown = 0
+        for (i in rows.indices) {
+            val r = rows[i]
+            if (q.isNotEmpty() && (r.formsText() + " " + r.to).lowercase().indexOf(q) < 0) continue
+            shown++
+            val n = if (scan != null && i < scan.counts.size) scan.counts[i] else 0
+            val key = r.key()
+            val armed = delAsk == key
+            col.addView(ProjectCompact.termRow(ctx, prefs, host, ReplaceCompactPlan.termLine(r.forms, r.to), n, hitFill(), hitInk(),
+                editing && r.rule != null && r.rule.find == editKey, acc, armed, if (dark()) 0xFFB3261E.toInt() else 0xFFC0392B.toInt(),
+                { delAsk = ""; api.editTerm(r.rule.find, r.formsText() + " => " + r.to) },
+                { if (armed) { delAsk = ""; api.deleteTerm(r.rule.find) } else { delAsk = key; api.refresh() } }))
+        }
+        if (shown == 0) col.addView(ProjectCompact.empty(ctx, prefs, if (q.isNotEmpty()) "No term matches \u201C" + api.query().trim() + "\u201D." else "No terms yet. Type one above and tap +."))
+        sv.addView(col)
+        root.addView(sv)
+    }
+
+    // ---------------------------------------------------------------- compact Keep as is tab
+    private fun compactKeep(root: LinearLayout, protect: List<String>) {
+        val typed = api.keepInput()
+        root.addView(ProjectCompact.addRow(ctx, prefs, host, "name to keep", typed, false, acc,
+            { api.clearToast(); api.type(14) },
+            { val n = api.keepInput().trim(); api.clearToast(); if (n.isEmpty()) api.type(14) else api.addKeep(n) }, null))
+        val raw = api.toast()
+        val note = if (ProjectPlan.isFixed(raw) && api.canUndo()) "" else ProjectPlan.toastText(raw)
+        if (ReplaceCompactPlan.showAddHint(typed.isNotEmpty(), false, note)) {
+            root.addView(ProjectCompact.note(ctx, prefs, if (note.isNotEmpty()) note else "Names Replace never changes, even inside a longer match.", if (ProjectPlan.isProblem(note)) redInk() else 0))
+        }
+        val sv = compactListArea()
+        val col = LinearLayout(ctx)
+        col.orientation = LinearLayout.VERTICAL
+        for (k in protect) col.addView(ProjectCompact.keepRow(ctx, prefs, host, k) { api.removeLock(k) })
+        if (protect.isEmpty()) col.addView(ProjectCompact.empty(ctx, prefs, "Nothing kept yet."))
+        sv.addView(col)
+        root.addView(sv)
+    }
+
+    // ---------------------------------------------------------------- compact Fix bar (or the Undo bar after a fix)
+    private fun compactFixSlot(hits: Int, hasTerms: Boolean): View {
+        val raw = api.toast()
+        if (ProjectPlan.isFixed(raw) && api.canUndo()) return undoBar(ProjectPlan.toastText(raw))
+        val enabled = ProjectPlan.fixEnabled(hits, hasTerms)
+        val b = ReplaceClean.button(ctx, prefs, host, ReplaceCompactPlan.projectFixLabel(hits, hasTerms), ReplaceCompactPlan.H_BAR, 0f, acc, 14f) { api.clearToast(); api.fixProject() }
+        b.layoutParams = lp(MATCH, dp(ReplaceCompactPlan.H_BAR), 0f, 3, 3, 3, 3)
+        b.contentDescription = if (enabled) "Fix the field text with this project" else "Nothing to fix"
+        ReplaceClean.dim(b, enabled)
+        return b
+    }
+
+    // ---------------------------------------------------------------- compact SCREEN 3: the project switcher
+    private fun compactSwitcher(root: LinearLayout, novel: String) {
+        val list = api.novels()
+        val card = ProjectCompact.projectCard(ctx, prefs)
+        for (n in list) {
+            val terms = ProjectPlan.termsLabel(n.pairs) + (if (n.locked > 0) " \u00B7 " + n.locked + " kept" else "")
+            card.addView(ProjectCompact.projectRow(ctx, prefs, host, n.name, terms, n.active,
+                { closeCpop(); popOpen = false; tab = 1; delAsk = ""; pendingFrom = null; menuFor = ""; delProj = ""; api.clearToast(); api.pickNovel(n.name) },
+                { v -> delProj = ""; api.clearToast(); showRowMenu(v, n.name) }))
+        }
+        if (list.isEmpty()) card.addView(ProjectCompact.empty(ctx, prefs, ReplaceCompactPlan.SWITCH_NONE))
+        root.addView(card)
+
+        val typed = api.newNovelInput().trim()
+        root.addView(ProjectCompact.bottomRow(ctx, prefs, host, ReplaceCompactPlan.newProjectLabel(typed), novel.isNotEmpty(),
+            {
+                closeCpop()
+                if (typed.isEmpty()) { pendingFrom = novel; api.clearToast(); api.type(13) }
+                else { popOpen = false; tab = 1; pendingFrom = null; api.addNovel(typed) }
+            },
+            { closeCpop(); popOpen = false; pendingFrom = null; api.clearToast(); api.pickNovel("") }))
+
+        val t = ProjectPlan.toastText(api.toast())
+        if (t.isNotEmpty() && !ProjectPlan.isFixed(api.toast())) root.addView(ProjectCompact.note(ctx, prefs, t, if (ProjectPlan.isProblem(t)) redInk() else 0))
+        else if (list.isNotEmpty()) root.addView(ProjectCompact.note(ctx, prefs, ReplaceCompactPlan.SWITCH_NOTE))
     }
 }

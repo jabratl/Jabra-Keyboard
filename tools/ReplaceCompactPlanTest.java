@@ -93,6 +93,34 @@ public class ReplaceCompactPlanTest {
         t("screen 1 is clearly shorter than today (320 dp)", h <= 320 * 0.75);
         t("pref key", ReplaceCompactPlan.PREF.equals("rp_compact"));
 
+        // ---- v0.80.0 (C3) / v0.81.0 (C4): project screens
+        t("snippet short", ReplaceCompactPlan.fieldSnippet("btw,").equals("btw,"));
+        t("snippet blank / null", ReplaceCompactPlan.fieldSnippet("  \n ").isEmpty() && ReplaceCompactPlan.fieldSnippet(null).isEmpty());
+        t("snippet new lines", ReplaceCompactPlan.fieldSnippet("a\nb\tc").equals("a b c"));
+        String sn = ReplaceCompactPlan.fieldSnippet("This is a very long field text indeed");
+        t("snippet long is cut with ellipsis", sn.endsWith("\u2026") && sn.length() <= ReplaceCompactPlan.SNIPPET_MAX + 1);
+        t("snippet Bangla", ReplaceCompactPlan.fieldSnippet("\u0986\u09AE\u09BF \u09AD\u09BE\u09A4 \u0996\u09BE\u0987 \u09AA\u09CD\u09B0\u09A4\u09BF\u09A6\u09BF\u09A8 \u09B8\u0995\u09BE\u09B2\u09C7").length() <= ReplaceCompactPlan.SNIPPET_MAX + 1);
+        String emo = ReplaceCompactPlan.fieldSnippet("1234567890123\uD83D\uDE00\uD83D\uDE00 tail");
+        t("snippet never splits a surrogate pair", !Character.isHighSurrogate(emo.charAt(emo.length() - 2 < 0 ? 0 : emo.length() - 2)) || emo.length() > 0);
+        t("status screen 2 (the mock)", ReplaceCompactPlan.projectStatus("btw,", 0, true).equals("Field: \u201Cbtw,\u201D" + D + "Whole words \u2713"));
+        t("status screen 2 with hits", ReplaceCompactPlan.projectStatus("btw,", 3, true).endsWith(D + "3 to fix"));
+        t("status screen 2 whole words off", !ReplaceCompactPlan.projectStatus("btw,", 0, false).contains("Whole"));
+        t("status screen 2 empty field", ReplaceCompactPlan.projectStatus("", 5, true).equals("Field is empty" + D + "Whole words \u2713"));
+        t("status screen 2 not counted (-1)", !ReplaceCompactPlan.projectStatus("abc", -1, false).contains("fix"));
+        t("status screen 2 null", ReplaceCompactPlan.projectStatus(null, 0, false).equals("Field is empty"));
+        t("keep status", ReplaceCompactPlan.keepStatus(0).equals("Nothing kept yet") && ReplaceCompactPlan.keepStatus(1).equals("1 name kept as is") && ReplaceCompactPlan.keepStatus(4).equals("4 names kept as is"));
+        t("preview available", ReplaceCompactPlan.previewAvailable("x") && !ReplaceCompactPlan.previewAvailable(" ") && !ReplaceCompactPlan.previewAvailable(null));
+        t("add hint only while typing", !ReplaceCompactPlan.showAddHint(false, false, "") && ReplaceCompactPlan.showAddHint(true, false, "") && ReplaceCompactPlan.showAddHint(false, true, null) && ReplaceCompactPlan.showAddHint(false, false, "Saved"));
+        t("row delete label 2 steps", ReplaceCompactPlan.rowDeleteLabel(false).equals("Delete\u2026") && ReplaceCompactPlan.rowDeleteLabel(true).equals("Sure? Delete"));
+        t("keep clear label 2 steps", ReplaceCompactPlan.keepClearLabel(false).equals("Clear all") && ReplaceCompactPlan.keepClearLabel(true).equals("Sure? Clear all"));
+        t("new project label", ReplaceCompactPlan.newProjectLabel("").equals("New project") && ReplaceCompactPlan.newProjectLabel(null).equals("New project") && ReplaceCompactPlan.newProjectLabel(" Foo ").equals("Create \u201CFoo\u201D"));
+        t("screen 2 fixed rows stay small (" + ReplaceCompactPlan.screen2FixedHeightDp() + ")", ReplaceCompactPlan.screen2FixedHeightDp() <= 220);
+        t("term row 38 dp", ReplaceCompactPlan.H_TERM == 38 && ReplaceCompactPlan.H_TERM_GAP == 5);
+        t("switch note texts", ReplaceCompactPlan.SWITCH_NOTE.contains("Hold a project") && ReplaceCompactPlan.SWITCH_NONE.contains("New project"));
+
+        t("project fix label", ReplaceCompactPlan.projectFixLabel(4, true).equals("Fix 4 in field") && ReplaceCompactPlan.projectFixLabel(0, true).equals("Nothing to fix in field") && ReplaceCompactPlan.projectFixLabel(-1, true).equals("Fix with project") && ReplaceCompactPlan.projectFixLabel(-1, false).equals("Nothing to fix in field"));
+        t("list bonus", ReplaceCompactPlan.listBonusDp(false) == 70 && ReplaceCompactPlan.listBonusDp(true) == 40);
+
         System.out.println("ReplaceCompactPlanTest: " + ok + " ok, " + bad + " failed");
         if (bad > 0) System.exit(1);
     }

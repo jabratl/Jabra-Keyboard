@@ -5,7 +5,10 @@ Sections 0-9 are the whole file (old PREVIOUS parts were removed in v0.2.0; v0.0
 COMPACT REPLACE UI (PLAN_Compact_Replace_UI.txt, mock = docs/replace-compact-mock.html) - STATUS
   v0.78.0 (C1) DONE in code: typing/ReplaceCompactPlan.java, typing/CompactIconData.java, ReplaceOpts.sections, CompactIcon.kt, pref rp_compact (default OFF) + "Compact look" chip on the "?" page.
   v0.79.0 (C2) DONE in code: ReplaceCompact.kt, ReplaceCompactPop.kt, ReplacePanel.mainViewCompact (+ hooks marked v0.79.0). Screen 1 only.
-  NEXT: C3 (project terms screen), C4 (project switcher), C5 (polish, default ON after the owner's phone test). Kotlin of v0.68 .. v0.79 was never compiled by Claude: paste red GitHub lines first.
+  v0.80.0 (C3) DONE in code: ProjectCompact.kt, ProjectView.kt (buildCompact + compactTerms / compactKeep), screen 2.
+  v0.81.0 (C4) DONE in code: project switcher + row menu (compactSwitcher, showRowMenu).
+  v0.82.0 (C5) DONE in code: landscape, big font minimum heights, TalkBack descriptions. Default of rp_compact is STILL OFF (plan: ON only after the owner's phone test; change false -> true in ReplacePanel.compactOn and ProjectUi.compactOn).
+  NEXT: owner phone test of PHONE LIST 1 / 2 / 3 (CHANGELOG v0.79 - v0.81), then default ON, then C6 (optional: Sets / pair list / Recent page / Help page in the same language). Kotlin of v0.68 .. v0.82 was never compiled by Claude: paste red GitHub lines first.
   Rule kept: all LOGIC in typing/ReplaceCompactPlan.java (+ tests in tools/), Kotlin only builds Views. Deviation noted in CHANGELOG v0.79.0 (status row 28 dp).
 
 

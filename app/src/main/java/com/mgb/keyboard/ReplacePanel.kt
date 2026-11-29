@@ -2241,7 +2241,8 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         // Row 5: status line (texts = ReplaceCompactPlan.status) + links: Field v, Undo (only when possible), Paste back / Copy
         val canPasteBack = copiedOut != null && copiedOut == res.out
         val total = Math.max(res.count, nHits)
-        val status = ReplaceCompactPlan.status(total, shown, opt.keepCase, find.isEmpty(), res.err != null)
+        val landscapeNow = try { ctx.resources.displayMetrics.let { it.widthPixels > it.heightPixels } } catch (_: Throwable) { false }
+        val status = if (landscapeNow && shown.isEmpty()) "" else ReplaceCompactPlan.status(total, shown, opt.keepCase, find.isEmpty(), res.err != null)   // v0.82.0 (C5): landscape = the panel is short, the status words go, the links stay
         val undoLbl: String? = if (undoStack.canUndo()) ReplaceExtras.undoLabel(undoStack.size()).let { if (it.isNullOrEmpty()) "Undo" else it } else null
         root.addView(ReplaceCompact.statusLine(ctx, prefs, host, status, ReplaceCompactPlan.scopeWord(usedSel, part), { toggleScope() },
             undoLbl, { undo() }, if (canPasteBack) "Paste back" else "Copy") {
@@ -2553,6 +2554,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         // v0.67.0 (RENAME): hold a project in the list > Rename / Delete
         override fun deleteProject(name: String): String { val r = fnDeleteNamed(name); fnToast = r; fnRefresh(); return r }
         override fun startRename(name: String) { projRenOld = name; projRenBuf = name; fnToast = ""; fnBack = true; startTyping(16) }
+        override fun clearQuery() { fnQuery = ""; fnRefresh() }   // v0.80.0 (C3): the compact search box closes with its x
         override fun deleteNovel() { fnToast = ""; fnDelete() }
         override fun removeLock(term: String) { fnRemoveLock(term) }
         override fun refresh() { fnRefresh() }
