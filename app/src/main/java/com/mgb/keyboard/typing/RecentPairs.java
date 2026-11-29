@@ -45,6 +45,16 @@ public final class RecentPairs {
         return cap(out);
     }
 
+    /** v0.76.0: new list without the pair p (all equal copies). Not in the list = the same pairs. Never changes the input list, never throws. */
+    public static List<Pair> remove(List<Pair> list, Pair p) {
+        List<Pair> out = new ArrayList<Pair>();
+        try {
+            if (list == null) return out;
+            for (Pair q : list) if (q != null && (p == null || !q.equals(p))) out.add(q);
+        } catch (Throwable t) { out.clear(); if (list != null) out.addAll(list); }
+        return out;
+    }
+
     private static List<Pair> cap(List<Pair> l) {
         while (l.size() > MAX) l.remove(l.size() - 1);
         return l;

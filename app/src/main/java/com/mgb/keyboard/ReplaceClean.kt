@@ -230,7 +230,7 @@ object ReplaceClean {
     }
 
     // ------------------------------------------------------------------ recent pairs: one scrolling line of chips
-    fun recent(ctx: android.content.Context, p: JabraPrefs, host: JabraHost, labels: List<String>, onPick: (Int) -> Unit): View {
+    fun recent(ctx: android.content.Context, p: JabraPrefs, host: JabraHost, labels: List<String>, onHold: ((Int) -> Unit)? = null, onPick: (Int) -> Unit): View {   // v0.76.0: onHold (optional) = hold a chip to remove it
         val sv = HorizontalScrollView(ctx)
         sv.isHorizontalScrollBarEnabled = false
         val row = LinearLayout(ctx)
@@ -249,6 +249,7 @@ object ReplaceClean {
             b.setPadding(dp(ctx, 11), 0, dp(ctx, 11), 0)
             b.background = pressable(JabraTokens.cardFill(p, false), JabraTokens.cardStroke(p, false, false), dp(ctx, 15).toFloat(), dp(ctx, 1))
             b.setOnClickListener { v -> f(v); try { onPick(i) } catch (_: Throwable) { } }
+            if (onHold != null) b.setOnLongClickListener { v -> f(v); try { onHold(i) } catch (_: Throwable) { }; true }   // v0.76.0
             row.addView(b, lp(LinearLayout.LayoutParams.WRAP_CONTENT, dp(ctx, 30), 0f, dp(ctx, 3), dp(ctx, 2), dp(ctx, 3), dp(ctx, 2)))
         }
         sv.addView(row)

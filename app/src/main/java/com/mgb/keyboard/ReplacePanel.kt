@@ -1660,7 +1660,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
             if (setRules != null && nShort > 0) ft.addView(dChip("Whole word (" + nShort + ")", false) { fixShort() })
             if (setRules == null && find.isEmpty() && !dPairs) {   // Recent pairs (only when that option is ON): one tap fills Find / With
                 try {
-                    if (prefs.bool(RecentPairs.PREF_ON, false)) for (p in RecentPairs.parse(prefs.str(RecentPairs.PREF_LIST, "")).take(3)) ft.addView(dChip(p.find.take(12) + " \u2192 " + p.with.take(12), false) { usePair(p) })
+                    if (prefs.bool(RecentPairs.PREF_ON, false)) for (p in RecentPairs.parse(prefs.str(RecentPairs.PREF_LIST, "")).take(3)) ft.addView(dChip(p.find.take(12) + " \u2192 " + p.with.take(12), false) { usePair(p) }.also { b -> b.setOnLongClickListener { removeRecent(p); true } })   // v0.76.0: hold = remove
                 } catch (_: Throwable) { }
             }
             root.addView(dScrollRow(ft))
@@ -2092,7 +2092,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         try {
             if (prefs.bool(RecentPairs.PREF_ON, false)) {
                 val rl = RecentPairs.parse(prefs.str(RecentPairs.PREF_LIST, ""))
-                if (rl.isNotEmpty()) root.addView(ReplaceClean.recent(ctx, prefs, host, rl.take(6).map { RecentPairs.label(it, 14) }) { i -> usePair(rl[i]) })
+                if (rl.isNotEmpty()) root.addView(ReplaceClean.recent(ctx, prefs, host, rl.take(6).map { RecentPairs.label(it, 14) }, onHold = { i -> removeRecent(rl[i]) }) { i -> usePair(rl[i]) })   // v0.76.0: hold a chip = remove it from Recent
             }
         } catch (_: Throwable) { }
 
@@ -3088,6 +3088,17 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         } catch (_: Throwable) { }
     }
 
+    /** v0.76.0: removes ONE pair from Recent (hold a chip, or the x of the Recent page). Only the stored pair list changes. */
+    private fun removeRecent(p: RecentPairs.Pair) {
+        try {
+            val list = RecentPairs.remove(RecentPairs.parse(prefs.str(RecentPairs.PREF_LIST, "")), p)
+            prefs.setStr(RecentPairs.PREF_LIST, RecentPairs.serialize(list))
+            msg = "Removed from Recent"
+        } catch (_: Throwable) { }
+        rprAsk = false
+        refresh()
+    }
+
     private fun usePair(p: RecentPairs.Pair) {
         find = p.find.take(ReplacePads.FIELD_MAX)
         repl = p.with.take(ReplacePads.FIELD_MAX)
@@ -3137,7 +3148,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
             root.addView(t)
             return root
         }
-        root.addView(UiKit.noteText(ctx, prefs, "Tap a pair to fill Find and With."))
+        root.addView(UiKit.noteText(ctx, prefs, "Tap a pair to fill Find and With. \u2715 removes one pair (or hold a pair chip in the panel)."))
         val sv = ScrollView(ctx)
         sv.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(170))
         val col = LinearLayout(ctx)
@@ -3145,6 +3156,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         for (p in list) {
             val r = row()
             r.addView(btn(RecentPairs.label(p, 18), 1f, 40) { usePair(p) })
+            r.addView(btn("\u2715", 0.2f, 40) { removeRecent(p) })   // v0.76.0: remove this pair only
             col.addView(r)
         }
         sv.addView(col)

@@ -81,6 +81,15 @@ public class RecentPairsTest {
         t("text: empty list text", RecentPairs.emptyText(true).contains("No pair") && RecentPairs.emptyText(false).contains("OFF"));
         t("prefs names", RecentPairs.PREF_ON.equals("rpr_on") && RecentPairs.PREF_LIST.equals("rpr_list") && com.mgb.keyboard.typing.BackupPlan.isSkippedPref(RecentPairs.PREF_ON) && com.mgb.keyboard.typing.BackupPlan.isSkippedPref(RecentPairs.PREF_LIST));
 
+        // v0.76.0: remove one pair
+        java.util.List<RecentPairs.Pair> rl0 = RecentPairs.add(RecentPairs.add(RecentPairs.add(null, "a", "1"), "b", "2"), "c", "3");
+        java.util.List<RecentPairs.Pair> rl1 = RecentPairs.remove(rl0, new RecentPairs.Pair("b", "2"));
+        t("remove: the middle pair is gone, order kept", rl1.size() == 2 && rl1.get(0).find.equals("c") && rl1.get(1).find.equals("a"));
+        t("remove: input list is not changed", rl0.size() == 3);
+        t("remove: pair not in list = same pairs", RecentPairs.remove(rl0, new RecentPairs.Pair("b", "X")).size() == 3);
+        t("remove: null / empty are safe", RecentPairs.remove(null, new RecentPairs.Pair("a", "1")).isEmpty() && RecentPairs.remove(rl0, null).size() == 3 && RecentPairs.remove(new java.util.ArrayList<RecentPairs.Pair>(), new RecentPairs.Pair("a", "1")).isEmpty());
+        t("remove: survives serialize / parse", RecentPairs.parse(RecentPairs.serialize(rl1)).size() == 2);
+        t("remove the last one = empty list", RecentPairs.remove(RecentPairs.add(null, "a", "1"), new RecentPairs.Pair("a", "1")).isEmpty() && RecentPairs.serialize(RecentPairs.remove(rl0, new RecentPairs.Pair("a", "1"))).indexOf("a;1") < 0);
         System.out.println("RecentPairsTest: " + ok + " ok, " + bad + " failed");
         if (bad > 0) System.exit(1);
     }

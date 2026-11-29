@@ -1,3 +1,10 @@
+v0.76.0 - NEW: Recent pairs can be REMOVED one by one (Replace tool)
+- WHY: the "A -> B" chips under the mode row (Recent Find / With pairs) could not be removed: hold did nothing, only the Recent page had "Clear" for ALL.
+- NOW: (1) HOLD a recent chip in the Replace panel = that one pair is removed ("Removed from Recent"). Works in the clean panel and in the old chip row. (2) The Recent page (the pair list opened from the panel) has a x button on every row. "Clear" (all) stays. Only the stored Recent list changes; Find / With and everything else stay.
+- Code: typing/RecentPairs.java (remove(list, pair), tested), ReplaceClean.recent (optional onHold, default null), ReplacePanel.kt (removeRecent, 3 small hooks). tools/RecentPairsTest.java +6 checks.
+- NOT tested: Kotlin NOT compiled here (no Kotlin compiler / network), phone NOT tested. If GitHub is red look at ReplaceClean.recent and ReplacePanel.removeRecent first.
+- Rollback: the hooks marked v0.76.0.
+
 v0.75.0 - NEW: PLAN_SmartCase_Next.txt PART 2 (P1 - P10) in ONE zip. Also fixes the 2 old red Java tests.
 - WHY: the owner asked for all of Part 2 at once. All new LOGIC is in Java with tests (typing/ReplaceCardKeys, ReplaceNav, FloatPos); the Kotlin parts are thin hooks.
 - P1 NEW LINE / TAB keys: while the MAIN keyboard types into Find / With, the typing card (floating window) row 1 has two more keys [\n] [\t]. They put the escape TEXT \n / \t into the field (visible, editable in the one-line card). In Text / Word mode the first tap also turns the option "\n as new line" ON (a toast says so), the same as the small keyboard did. Regex mode reads \n by itself.
