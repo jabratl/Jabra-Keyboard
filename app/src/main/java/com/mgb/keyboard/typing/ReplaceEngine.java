@@ -135,7 +135,7 @@ public final class ReplaceEngine {
                 boolean doIt = idx >= first && idx <= last;
                 String found = text.substring(m.start(), m.end());
                 String rep = null;
-                if (doIt || r.hits.size() < MAX_HITS) { rep = o.mode == MODE_REGEX ? expand(with, m) : w; if (o.keepCase) rep = keepCase(found, rep); }
+                if (doIt || r.hits.size() < MAX_HITS) { rep = o.mode == MODE_REGEX ? expand(with, m) : w; if (o.keepCase) rep = o.smart ? keepCaseNames(found, rep) : keepCase(found, rep); }   // v0.70.0: smart case v2; names mode keeps the older rule
                 if (doIt) {
                     out.append(text, pos, m.start());
                     out.append(rep);
@@ -166,7 +166,99 @@ public final class ReplaceEngine {
     }
 
     /** v0.29.0: copy the case look of found onto rep. ALL CAPS (2+ letters) > UPPER; Capitalized > first letter of each word upper; all small / mixed / no letters > unchanged. Never throws. */
+    /**
+     * v0.70.0 SMART CASE v2: the replacement takes the case look of the found text, WORD BY WORD (not only "all caps" / "every word capital").
+     *   secret world > mystery world        Secret World > Mystery World
+     *   Secret world > Mystery world        SECRET WORLD > MYSTERY WORLD
+     * The case you typed in the replacement does not matter (Mystery World / mystery world give the same result).
+     * Rules: found words are L (lower), C (Capital first), U (ALL CAPS, 2+ letters), S (one capital letter, counts as C), M (mixed, e.g. iPhone) or N (no case, e.g. Bangla).
+     * Whole found text ALL CAPS = whole replacement in capitals. Otherwise replacement word number j gets the look of found word number j; extra words copy the last found word.
+     * M / N found words leave the replacement word as typed. Words of the replacement that are special are never re-cased: NASA, iPhone, McDonald, the pronoun I.
+     * A replacement typed fully in capitals is kept as typed (unless found is ALL CAPS). Names mode (Opt.smart, Fix names) uses keepCaseNames = the older, careful rule.
+     */
     public static String keepCase(String found, String rep) {
+        try {
+            if (found == null || rep == null || rep.length() == 0) return rep;
+            char[] fp = wordLooks(found);
+            int n = fp.length;
+            if (n == 0) return rep;
+            boolean cased = false, onlyUpper = true; int letters = 0;
+            for (char c : fp) {
+                if (c != 'N') cased = true;
+                if (c == 'L' || c == 'C' || c == 'M' || c == 'N') onlyUpper = false;
+            }
+            if (!cased) return rep;
+            for (int i = 0; i < found.length(); ) { int cp = found.codePointAt(i); i += Character.charCount(cp); if (Character.isUpperCase(cp) || Character.isLowerCase(cp)) letters++; }
+            if (onlyUpper && letters >= 2) return rep.toUpperCase(Locale.ROOT);
+            char[] rl = wordLooks(rep);
+            boolean repCased = false, repAllCaps = true;
+            for (char c : rl) { if (c != 'N') repCased = true; if (c == 'L' || c == 'C' || c == 'M') repAllCaps = false; }
+            if (!repCased) return rep;
+            int repLetters = 0;
+            for (int i = 0; i < rep.length(); ) { int cp = rep.codePointAt(i); i += Character.charCount(cp); if (Character.isUpperCase(cp) || Character.isLowerCase(cp)) repLetters++; }
+            if (repAllCaps && repLetters >= 2) return rep;   // typed in capitals on purpose (acronym, shout): as typed
+            StringBuilder sb = new StringBuilder(rep.length());
+            int j = 0, i = 0;
+            while (i < rep.length()) {
+                int cp = rep.codePointAt(i);
+                if (!Character.isLetter(cp)) { sb.appendCodePoint(cp); i += Character.charCount(cp); continue; }
+                int e = i;
+                while (e < rep.length()) { int c2 = rep.codePointAt(e); if (!Character.isLetter(c2)) break; e += Character.charCount(c2); }
+                String w = rep.substring(i, e);
+                char look = fp[Math.min(j, n - 1)];
+                char own = rl[j];
+                boolean fixed = own == 'M' || own == 'U' || w.equals("I");
+                sb.append(fixed ? w : applyLook(w, look));
+                j++; i = e;
+            }
+            return sb.toString();
+        } catch (RuntimeException e) { return rep; }
+    }
+
+    /** v0.70.0: the look of every word (run of letters) of s: L lower, C Capital, U ALL CAPS (2+ letters), S one capital letter, M mixed, N no case at all. */
+    static char[] wordLooks(String s) {
+        java.util.ArrayList<Character> l = new java.util.ArrayList<Character>();
+        int i = 0;
+        while (i < s.length()) {
+            int cp = s.codePointAt(i);
+            if (!Character.isLetter(cp)) { i += Character.charCount(cp); continue; }
+            int up = 0, low = 0, k = 0; boolean firstUp = false, restLow = true;
+            while (i < s.length()) {
+                int c = s.codePointAt(i);
+                if (!Character.isLetter(c)) break;
+                i += Character.charCount(c);
+                if (Character.isUpperCase(c)) { up++; if (k == 0) firstUp = true; else restLow = false; }
+                else if (Character.isLowerCase(c)) low++;
+                k++;
+            }
+            char look;
+            if (up + low == 0) look = 'N';
+            else if (up == 0) look = 'L';
+            else if (low == 0) look = (up >= 2) ? 'U' : 'S';
+            else look = (firstUp && restLow) ? 'C' : 'M';
+            l.add(Character.valueOf(look));
+        }
+        char[] r = new char[l.size()];
+        for (int q = 0; q < r.length; q++) r[q] = l.get(q).charValue();
+        return r;
+    }
+
+    private static String applyLook(String w, char look) {
+        if (look == 'M' || look == 'N') return w;
+        StringBuilder sb = new StringBuilder(w.length());
+        boolean first = true;
+        for (int i = 0; i < w.length(); ) {
+            int cp = w.codePointAt(i); i += Character.charCount(cp);
+            if (look == 'L') sb.appendCodePoint(Character.toLowerCase(cp));
+            else if (look == 'U') sb.appendCodePoint(Character.toUpperCase(cp));
+            else sb.appendCodePoint(first ? Character.toUpperCase(cp) : Character.toLowerCase(cp));   // C / S
+            first = false;
+        }
+        return sb.toString();
+    }
+
+    /** The older careful rule (v0.29.0): never makes a replacement lower-case. Used in names mode (Opt.smart, Fix names) so a proper noun like Rahul stays Rahul. */
+    public static String keepCaseNames(String found, String rep) {
         try {
             if (found == null || rep == null || rep.length() == 0) return rep;
             int letters = 0, up = 0, low = 0;

@@ -1,3 +1,16 @@
+v0.70.0 - NEW: SMART CASE v2 (the replacement copies the case look of the found text, word by word)
+- WHY: the owner replaces "secret world" with "mystery world" in a chapter where the phrase is written in many cases and wants each hit to keep its own look: "Secret World isn't ..." > "Mystery World isn't ...", "the secret world" > "the mystery world", "the Secret world" > "the Mystery world", "the SECRET WORLD" > "the MYSTERY WORLD".
+- BEFORE (v0.29.0 Keep case): only "all caps" and "every word capital" were copied. A lower-case hit got the replacement as typed (Mystery World), and "Secret world" (first capital only) got it as typed too = 2 of the 4 hits were wrong.
+- NOW (turn the chip "Keep" / "Keep case" ON, as before): the case you type in the replacement does not matter. Every found word has a look: lower, Capital, ALL CAPS, one capital letter, mixed (iPhone) or no case (Bangla). The whole found text in capitals = the whole replacement in capitals. Otherwise replacement word number 1 gets the look of found word 1, word 2 of found word 2 ... extra replacement words copy the last found word.
+  Examples: Secret world > Mystery world; Secret WORLD + "mystery land" > Mystery LAND; found "secret" + "Mystery World" > mystery world; Secret-World > Mystery World.
+  Special replacement words are never re-cased: NASA, iPhone, McDonald, the pronoun I (secret base > NASA base). A replacement typed fully in capitals stays as typed (unless found is ALL CAPS). Found text without case (Bangla) leaves the replacement as typed.
+- NAMES MODE UNCHANGED: when "smart" (name matching, Fix names / project terms) is on, the older careful rule is used (keepCaseNames): a replacement is never made lower-case, so Rahul stays Rahul even if the wrong spelling was written ramu.
+- Code: PATCH ReplaceEngine.java (keepCase rewritten, new wordLooks / applyLook / keepCaseNames, one call site). NEW tools/SmartCaseTest.java (28 checks incl. the owner's 4 sentences). All 25 existing Replace / Fix / Project / Novel test programs were run: all pass.
+- Behaviour change to know: with Keep case ON a lower-case hit now gets a lower-case replacement (before: as typed). Sets with the keep: flag behave the same way. Switch Keep OFF for the old plain replace.
+- NOT in this patch: variants (secret-world, secret_world, plural, possessive), a/an adjust, per-hit "keep as typed", Title-case small words. Plain "the Secret World's door" > "the Mystery World's door" already works.
+- NOT tested on the phone; the Java part was compiled and tested on a computer (the Kotlin parts of v0.68.x / v0.69.0 are still not compiled).
+- Rollback: restore ReplaceEngine.java from v0.69.0 (or switch Keep OFF).
+
 v0.69.0 - NEW (MAINKB 3): the MAIN keyboard in EVERY typing place of the Replace tool, and what sat beside the small keyboard now lives in the floating window
 - WHY: the owner wanted: everywhere in the Replace tool the main keyboard replaces the small keyboard, and the things that were shown in the small space beside it are shown in the floating window instead. Nicely.
 - WHAT: (1) Places: Find, With, and all project fields (Search terms, New project name, Keep as is name, Term line "wrong; wrong => right", Rename project). Tap the field = the normal letters keyboard (English / Avro / Probhat, 123 and symbol pages) comes in place of the small one.
