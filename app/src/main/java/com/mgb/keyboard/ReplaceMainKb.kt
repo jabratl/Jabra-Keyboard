@@ -20,18 +20,6 @@ object ReplaceMainKb {
         fun onAbort()              // keyboard hidden / another panel opened: leave the typing state (no redraw)
     }
 
-    /** v0.69.0 (MAINKB 3): one button of the typing card in the floating window. */
-    class Btn(@JvmField val label: String, @JvmField val primary: Boolean, @JvmField val onClick: () -> Unit)
-
-    /**
-     * v0.69.0 (MAINKB 3): what used to sit beside the small keyboard (the typed line, Paste / Clear / Add / Done) is drawn in the FLOATING window
-     * while the main keyboard types. [only] = no preview below the card (project fields: Search, New project, Keep as is, Term, Rename).
-     * [valueView] is filled by the window so the typed line can be updated at once, without redrawing the window.
-     */
-    class Card(@JvmField val label: String, @JvmField val value: CharSequence, @JvmField val rows: List<List<Btn>>, @JvmField val only: Boolean) {
-        @JvmField var valueView: android.widget.TextView? = null
-    }
-
     @JvmStatic var sink: Sink? = null
 
     @JvmStatic fun active(): Boolean = sink != null
