@@ -229,7 +229,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         return try { ReplaceEngine.replaceAll(src, find, repl, opt) } catch (_: Throwable) { ReplaceEngine.Result() }
     }
 
-    fun build(): View? = try { PeekPopup.dismiss(); if (mkOn) { mkOn = false; ReplaceMainKb.sink = null; mkComp = "" }; if (typing != 0) { try { fwin?.hide() } catch (_: Throwable) { } }; if (typing == 3) setsViewPick() else if (typing == 4) recentView() else if (typing == 5) helpView() else if (typing == 6) replacePicker() else if (typing == 8) pairsView() else if (typing == 10) fnView() else if (typing != 0) typeView() else mainViewPick() } catch (_: Throwable) { null }   // v0.26.0 (R3): 4 = Recent pairs; Pick = new look when panel_ui = New, else the classic view
+    fun build(): View? = try { PeekPopup.dismiss(); if (mkOn) { ReplaceMainKb.sink = null; mkClear() }; if (typing != 0) { try { fwin?.hide() } catch (_: Throwable) { } }; if (typing == 3) setsViewPick() else if (typing == 4) recentView() else if (typing == 5) helpView() else if (typing == 6) replacePicker() else if (typing == 8) pairsView() else if (typing == 10) fnView() else if (typing != 0) typeView() else mainViewPick() } catch (_: Throwable) { null }   // v0.26.0 (R3): 4 = Recent pairs; Pick = new look when panel_ui = New, else the classic view
 
     // ------------------------------------------------------------------ main view
 
@@ -397,35 +397,38 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         refresh()
     }
 
-    // ------------------------------------------------------------------ v0.68.0 (MAINKB): the MAIN keyboard types into Find / With (pref rp_mainkb, default ON; switch on the "?" page)
-    // Tap Find / With = the Replace panel is replaced by the normal letters keyboard with a thin strip on top ([Find|With] text [Paste] [Clear] [Done]).
-    // Typed keys go to Find / With (ReplaceMainKb.kt, hooks in MgbIme), NOT to the app's text field. The floating preview window stays and is updated while you type.
-    // Done / Enter on With = back to the Replace panel; Enter on Find = go to With. Any problem (password field, window fails, switch OFF) = the old small keyboard (typeView).
+    // ------------------------------------------------------------------ v0.68.0 / v0.69.0 (MAINKB): the MAIN keyboard types into every field of the Replace tool (pref rp_mainkb, default ON; switch on the "?" page)
+    // Fields: Find, With, and the project fields (Search terms, New project, Keep as is, Term line, Rename). Tap a field = the Replace panel goes away and the normal letters keyboard comes.
+    // What used to sit beside the small keyboard (the typed line, Paste / v / Sel / Clear, Add / Save / Rename / Next, Done) is drawn in the FLOATING window (ReplaceMainKb.Card).
+    // Find / With also keep the preview (count, rows) in the window. Typed keys go to the field (ReplaceMainKb.kt + hooks in MgbIme), never to the app's text field.
+    // Done / Enter = back, exactly as the old Done. Any problem (password field, window fails, switch OFF) = the old small keyboard (typeView).
     private var mkOn = false
-    private var mkReturn = false   // v0.68.1: the paste picker was opened from the main-keyboard strip: come back to the main keyboard
+    private var mkReturn = false   // the paste list was opened from this mode: come back to the main keyboard
     private var mkComp = ""
-    private var mkValue: TextView? = null
-    private var mkLabel: Button? = null
     private var mkAnchor: View? = null
+    private var mkCard: ReplaceMainKb.Card? = null
     private val mkHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val mkRun = Runnable { mkLive() }
 
     private fun mainKbSwitch(): Boolean = try { prefs.bool("rp_mainkb", true) } catch (_: Throwable) { true }
 
+    private fun mkKind(which: Int): Boolean = which == 1 || which == 2 || (which in 12..16)
+    private fun mkPreview(): Boolean = typing == 1 || typing == 2
+
     private val mkSink = object : ReplaceMainKb.Sink {
         override fun onType(s: String) { mkComp = ""; typeText(s); mkAfter() }
         override fun onBack() { backKey(); mkAfter() }
         override fun onBackWord() { mkBackWord(); mkAfter() }
-        override fun onEnter() { if (typing == 1) mkSwitch(2) else mkDone() }
+        override fun onEnter() { mkPrimary(true) }
         override fun onCompose(s: String) { mkComp = s; mkAfter() }
         override fun onEdit(kind: String) { if (kind == "paste" || kind == "plain") { pasteCur(latestCopy()); mkAfter() } }
         override fun onAbort() { mkEnd() }
     }
 
     private fun startMainKb(which: Int, keepCaret: Boolean = false): Boolean {
-        if (!mainKbSwitch() || (which != 1 && which != 2)) return false
+        if (!mainKbSwitch() || !mkKind(which)) return false
         return try {
-            if (io.blocked()) return false
+            if ((which == 1 || which == 2) && io.blocked()) return false
             typing = which; padPage = 0; shift = false; confirmAll = false
             caretPos = if (keepCaret) ReplacePads.clampCaret(cur(), caretPos) else cur().length
             mkComp = ""; mkOn = true
@@ -435,62 +438,70 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         } catch (_: Throwable) { mkOn = false; ReplaceMainKb.sink = null; false }
     }
 
-    /** The strip above the letters keyboard (called by MgbIme.showLetters while the main keyboard types into Find / With). null = no strip. */
+    /** A 1 dp line above the letters keyboard (called by MgbIme.showLetters while the main keyboard types): it is where the floating window is anchored. null = nothing. */
     fun mainKbStrip(): View? {
         if (!mkOn) return null
         return try {
-            val root = LinearLayout(ctx)
-            root.orientation = LinearLayout.HORIZONTAL
-            root.gravity = android.view.Gravity.CENTER_VERTICAL
-            paintBg(root)
-            root.setPadding(dp(4), dp(3), dp(4), dp(3))
-            val lab = btn(if (typing == 1) "Find" else "With", 1f, 36) { mkSwitch(if (typing == 1) 2 else 1) }
-            mkLabel = lab
-            root.addView(lab)
-            val tv = TextView(ctx)
-            tv.textSize = 14f
-            tv.setTextColor(ink())
-            tv.setPadding(dp(8), 0, dp(4), 0)
-            tv.gravity = android.view.Gravity.CENTER_VERTICAL
-            tv.maxLines = 1
-            val lp = LinearLayout.LayoutParams(0, dp(36), 2.4f)
-            lp.setMargins(dp(2), dp(2), dp(2), dp(2))
-            tv.layoutParams = lp
-            try { tv.background = UiKit.cardBackground(ctx, prefs, false, false) } catch (_: Throwable) { }
-            mkValue = tv
-            root.addView(tv)
-            val pb = btn("Paste", 1.0f, 36) { pasteCur(latestCopy()); mkAfter() }
-            try { pb.setOnLongClickListener { v -> try { host.feedback(v) } catch (_: Throwable) { }; mkOpenPicker(); true } } catch (_: Throwable) { }   // v0.68.1: hold Paste = Recent / Pinned list
-            root.addView(pb)
-            root.addView(btn("\u25BE", 0.6f, 36) { mkOpenPicker() })   // v0.68.1: Recent / Pinned list (with multi-select)
-            root.addView(btn("Sel", 0.8f, 36) { pasteSel(); mkAfter() })   // v0.68.1: the text selected in the app's field
-            root.addView(btn("Clear", 0.9f, 36) { try { host.commitWord() } catch (_: Throwable) { }; mkComp = ""; setCur(""); caretPos = 0; mkAfter() })
-            val done = btn("\u2713 Done", 1.2f, 36) { mkDone() }
-            if (miniOn()) accentButton(done, JabraTokens.ACCENT)
-            root.addView(done)
-            mkAnchor = root
-            mkShow()
-            root.post { mkLive() }
-            root
+            val v = View(ctx)
+            v.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+            mkAnchor = v
+            v.post { mkLive() }
+            v
         } catch (_: Throwable) { null }
     }
 
+    private fun mkLabel(): String = when (typing) { 1 -> "Find"; 2 -> "With"; 12 -> "Search"; 13 -> "Project"; 14 -> "Keep"; 15 -> "Pair"; 16 -> "Rename"; else -> "" }
+
+    private fun mkShownText(): String {
+        val base = cur()
+        val c = ReplacePads.clampCaret(base, caretPos)
+        val shown = if (mkComp.isEmpty()) base else base.substring(0, c) + mkComp + base.substring(c)
+        return ReplacePads.view(shown, c + mkComp.length, 60)
+    }
+
+    private fun mkPrimaryLabel(): String = when (typing) {
+        1 -> "Next: With"; 2 -> "Next: Find"; 13 -> "Add project"; 14 -> "Add"; 15 -> if (fnEditKey.isEmpty()) "Add" else "Save"; 16 -> "Rename"; else -> ""
+    }
+
+    private fun mkCardNow(): ReplaceMainKb.Card {
+        val r1 = ArrayList<ReplaceMainKb.Btn>()
+        r1.add(ReplaceMainKb.Btn("Paste", false) { pasteCur(latestCopy()); mkAfter() })
+        r1.add(ReplaceMainKb.Btn("\u25BE", false) { mkOpenPicker() })
+        r1.add(ReplaceMainKb.Btn("Sel", false) { pasteSel(); mkAfter() })
+        r1.add(ReplaceMainKb.Btn("Clear", false) { try { host.commitWord() } catch (_: Throwable) { }; mkComp = ""; setCur(""); caretPos = 0; mkAfter() })
+        val r2 = ArrayList<ReplaceMainKb.Btn>()
+        val pl = mkPrimaryLabel()
+        if (pl.isNotEmpty()) r2.add(ReplaceMainKb.Btn(pl, true) { mkPrimary(false) })
+        r2.add(ReplaceMainKb.Btn("\u2713 Done", pl.isEmpty()) { mkDone() })
+        val rows = ArrayList<List<ReplaceMainKb.Btn>>()
+        rows.add(r1); rows.add(r2)
+        return ReplaceMainKb.Card(mkLabel(), mkShownText(), rows, !mkPreview())
+    }
+
+    /** The main action of the field: Find > With, With > Find (button) / Done (Enter on With), Add / Save / Add project / Rename, Search = Done. */
+    private fun mkPrimary(fromEnter: Boolean) {
+        try { host.commitWord() } catch (_: Throwable) { }
+        when (typing) {
+            1 -> mkSwitch(2)
+            2 -> if (fromEnter) mkDone() else mkSwitch(1)
+            13 -> commitNovelName()
+            14 -> commitKeepName()
+            15 -> commitPairLine()
+            16 -> commitRename()
+            else -> mkDone()
+        }
+    }
+
     private fun mkShow() {
-        try {
-            val tv = mkValue ?: return
-            val base = cur()
-            val c = ReplacePads.clampCaret(base, caretPos)
-            val shown = if (mkComp.isEmpty()) base else base.substring(0, c) + mkComp + base.substring(c)
-            tv.text = ReplacePads.view(shown, c + mkComp.length, 60)
-        } catch (_: Throwable) { }
+        try { mkCard?.valueView?.text = mkShownText() } catch (_: Throwable) { }
     }
 
     private fun mkAfter() {
         mkShow()
-        try { mkHandler.removeCallbacks(mkRun); mkHandler.postDelayed(mkRun, 120) } catch (_: Throwable) { }
+        try { mkHandler.removeCallbacks(mkRun); mkHandler.postDelayed(mkRun, if (mkPreview()) 120L else 50L) } catch (_: Throwable) { }
     }
 
-    /** Runs [block] with the Avro word in progress counted as part of the field (the preview shows what you see in the strip). */
+    /** Runs [block] with the Avro word in progress counted as part of the field (the preview shows what you see in the card). */
     private fun mkWithComp(block: () -> Unit) {
         val orig = cur()
         if (mkComp.isEmpty()) { block(); return }
@@ -509,29 +520,37 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         caretPos = i
     }
 
-    private fun mkActions(res: ReplaceEngine.Result): ReplaceFloatView.Actions {
+    private fun mkActions(res: ReplaceEngine.Result?, card: ReplaceMainKb.Card): ReplaceFloatView.Actions {
+        if (res == null) return ReplaceFloatView.Actions(onTab = { }, onPrev = { }, onNext = { }, onReplace = { }, typeCard = card)
         val nHits = res.hits.size
         return ReplaceFloatView.Actions(
             onTab = { t -> prefs.setInt("rp_float_tab", ReplaceFloat.sanitizeTab(t)); mkLive() },
             onPrev = { step = ReplaceFloat.step(step, nHits, -1); mkLive() },
             onNext = { step = ReplaceFloat.step(step, nHits, 1); mkLive() },
             onReplace = { val r = ReplaceEngine.replaceNth(src, find, repl, opt, step + 1); mkDone(); onReplace(r, true) },
-            onPick = { i -> step = i.coerceIn(0, (nHits - 1).coerceAtLeast(0)); mkLive() }
+            onPick = { i -> step = i.coerceIn(0, (nHits - 1).coerceAtLeast(0)); mkLive() },
+            typeCard = card
         )
     }
 
-    /** Feeds the floating window with the preview of the text typed so far (same data as the main view: calc() + ReplaceFloat.snap). */
+    /** Feeds the floating window: the typing card always; for Find / With also the preview of the text typed so far (calc() + ReplaceFloat.snap, as the main view). */
     private fun mkLive() {
         try {
-            if (!mkOn || !floatSwitch()) return
+            if (!mkOn) return
             val anchor = mkAnchor ?: return
-            mkWithComp {
-                val res = calc()
-                val nHits = res.hits.size
-                step = if (nHits > 0) step.coerceIn(0, nHits - 1) else 0
-                val snap = ReplaceFloat.snap(src, res, step, setRules != null, floatLines(res), ReplaceFloat.WIN_MAX_ROWS, if (setRules != null) setRun?.edits else null)
-                val tab = ReplaceFloat.sanitizeTab(prefs.int("rp_float_tab", 0))
-                floatSync(anchor, snap, tab, mkActions(res))
+            val card = mkCardNow()
+            mkCard = card
+            if (mkPreview()) {
+                mkWithComp {
+                    val res = calc()
+                    val nHits = res.hits.size
+                    step = if (nHits > 0) step.coerceIn(0, nHits - 1) else 0
+                    val snap = ReplaceFloat.snap(src, res, step, setRules != null, floatLines(res), ReplaceFloat.WIN_MAX_ROWS, if (setRules != null) setRun?.edits else null)
+                    val tab = ReplaceFloat.sanitizeTab(prefs.int("rp_float_tab", 0))
+                    floatSync(anchor, snap, tab, mkActions(res, card))
+                }
+            } else {
+                floatSync(anchor, ReplaceFloat.Snap(), 0, mkActions(null, card))
             }
         } catch (_: Throwable) { }
     }
@@ -539,27 +558,29 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
     private fun mkSwitch(t: Int) {
         try { host.commitWord() } catch (_: Throwable) { }
         typing = t; caretPos = cur().length; mkComp = ""
-        mkLabel?.text = if (typing == 1) "Find" else "With"
         mkAfter()
+    }
+
+    /** [\u25BE] in the card = the Recent / Pinned list (typing 6). Picking (or Back) returns to the main keyboard. */
+    private fun mkOpenPicker() {
+        try { host.commitWord() } catch (_: Throwable) { }
+        pasteBack = typing
+        ReplaceMainKb.sink = null
+        mkClear()
+        mkReturn = true; pasteTab = 0; pasteMulti = false; pasteTicks.clear()
+        typing = 6
+        refresh()
+    }
+
+    private fun mkClear() {
+        mkOn = false; mkComp = ""; mkAnchor = null; mkCard = null
+        try { mkHandler.removeCallbacks(mkRun) } catch (_: Throwable) { }
     }
 
     /** Leaves the typing state (no redraw). Used by Done and by ReplaceMainKb.abort(). */
     private fun mkEnd() {
-        mkOn = false; mkComp = ""; mkValue = null; mkLabel = null; mkAnchor = null
-        try { mkHandler.removeCallbacks(mkRun) } catch (_: Throwable) { }
+        mkClear()
         typing = if (fnBack) 10 else 0; fnBack = false; valueTv = null; keysBox = null
-    }
-
-    /** v0.68.1: [\u25BE] / hold Paste in the strip = the Recent / Pinned list (typing 6). Picking (or Back) returns to the main keyboard. */
-    private fun mkOpenPicker() {
-        try { host.commitWord() } catch (_: Throwable) { }
-        pasteBack = if (typing == 2) 2 else 1
-        ReplaceMainKb.sink = null
-        mkOn = false; mkComp = ""; mkValue = null; mkLabel = null; mkAnchor = null
-        try { mkHandler.removeCallbacks(mkRun) } catch (_: Throwable) { }
-        mkReturn = true; pasteTab = 0; pasteMulti = false; pasteTicks.clear()
-        typing = 6
-        refresh()
     }
 
     private fun mkDone() {
@@ -1114,7 +1135,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
 
     private fun floatSwitch(): Boolean = try { prefs.bool("rp_float", false) } catch (_: Throwable) { false }
 
-    private fun winShows(): Boolean = try { floatSwitch() && !fwinFail && ReplaceFloat.sanitizeState(prefs.int("rp_float_state", ReplaceFloat.OPEN)) != ReplaceFloat.CLOSED } catch (_: Throwable) { false }
+    private fun winShows(): Boolean = try { if (mkOn) !fwinFail else (floatSwitch() && !fwinFail && ReplaceFloat.sanitizeState(prefs.int("rp_float_state", ReplaceFloat.OPEN)) != ReplaceFloat.CLOSED) } catch (_: Throwable) { false }   // v0.69.0: while the main keyboard types the window is the typing card, always
 
     private fun toggleFloat() {
         val closed = ReplaceFloat.sanitizeState(prefs.int("rp_float_state", ReplaceFloat.OPEN)) == ReplaceFloat.CLOSED || fwinFail
@@ -2942,7 +2963,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         } catch (_: Throwable) { }
         try {   // v0.68.0 (MAINKB): switch of "main keyboard types into Find / With" (pref rp_mainkb, default ON; OFF = the small keyboard of the Replace panel)
             val mk = row()
-            mk.addView(UiKit.chip(ctx, prefs, if (mainKbSwitch()) "\u2713 Main keyboard for Find / With (tap = small keyboard)" else "Small keyboard for Find / With (tap = main keyboard)", mainKbSwitch(), 34, { v -> host.feedback(v) }) {
+            mk.addView(UiKit.chip(ctx, prefs, if (mainKbSwitch()) "\u2713 Main keyboard for typing in Replace (tap = small keyboard)" else "Small keyboard for typing in Replace (tap = main keyboard)", mainKbSwitch(), 34, { v -> host.feedback(v) }) {
                 prefs.setBool("rp_mainkb", !mainKbSwitch()); refresh()
             })
             root.addView(mk)
