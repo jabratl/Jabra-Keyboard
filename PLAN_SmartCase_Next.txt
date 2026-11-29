@@ -47,3 +47,4 @@ HONEST RISKS TO REMEMBER
  - Every new option (Flex, Plural, Article) must be OFF by default and must not change pack(new Opt()) == 0, so old saved sets keep working.
  - English only: plural, a/an and small words are English rules. Bangla has no case and is never touched by these (keep the "no cased letters = leave as typed" rule).
  - Keep the work small: one step = one version = one zip with only changed files + its test file.
+ - v0.77.0: Project Fix / names mode uses the smart case too (keepCaseProject); a replacement word typed with a capital is never lowered. Flex / Plural / a-an / per-hit are still NOT in Fix, sets and pair lists.

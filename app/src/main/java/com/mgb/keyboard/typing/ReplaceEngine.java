@@ -177,7 +177,7 @@ public final class ReplaceEngine {
                         String sfx = sfxOn ? m.group("jsfx") : null;
                         String core = (sfx == null || sfx.length() == 0) ? found : found.substring(0, found.length() - sfx.length());
                         rep = base;
-                        if (o.keepCase) rep = o.smart ? keepCaseNames(core, rep) : keepCase(core, rep);   // v0.70.0: smart case v2; names mode keeps the older rule
+                        if (o.keepCase) rep = o.smart ? keepCaseProject(core, rep) : keepCase(core, rep);   // v0.70.0: smart case v2; v0.77.0: names mode (Fix) uses it too, with proper names protected
                         if (flexOn) rep = carrySeparators(core, rep);                                      // v0.72.0
                         if (sfx != null && sfx.length() > 0) rep = withSuffix(rep, sfx);                    // v0.72.0
                         if (artOn) {                                                                        // v0.73.0: a / an before the match follows the replacement
@@ -231,9 +231,19 @@ public final class ReplaceEngine {
      * Rules: found words are L (lower), C (Capital first), U (ALL CAPS, 2+ letters), S (one capital letter, counts as C), M (mixed, e.g. iPhone) or N (no case, e.g. Bangla).
      * Whole found text ALL CAPS = whole replacement in capitals. Otherwise replacement word number j gets the look of found word number j; extra words copy the last found word.
      * M / N found words leave the replacement word as typed. Words of the replacement that are special are never re-cased: NASA, iPhone, McDonald, the pronoun I.
-     * A replacement typed fully in capitals is kept as typed (unless found is ALL CAPS). Names mode (Opt.smart, Fix names) uses keepCaseNames = the older, careful rule.
+     * A replacement typed fully in capitals is kept as typed (unless found is ALL CAPS). Names mode (Opt.smart, Project Fix, Fix names) uses keepCaseProject = the same look rules, but a replacement word typed with a capital is never lowered (v0.77.0; keepCaseNames is the old rule, no longer called).
      */
-    public static String keepCase(String found, String rep) {
+    public static String keepCase(String found, String rep) { return keepCaseImpl(found, rep, false); }
+
+    /**
+     * v0.77.0: the same word-by-word smart case for NAMES mode (Opt.smart = Project Fix / Fix names / smart: rules).
+     * Same look rules as keepCase, with ONE safeguard: a replacement word that you typed with a capital (a proper name: Jiuzhou, Rahul, Land) is NEVER made lower case, and the Title Case small-word rule never lowers it.
+     * Words you typed in lower case follow the look of the found text (found "Nine Provinces Divine Land" or "NINE PROVINCES" > Jiuzhou Divine Land / JIUZHOU DIVINE LAND; found "Secret world" + "mystery world" > Mystery world).
+     * Found text without any capital leaves the replacement as typed (ramu > Rahul stays Rahul).
+     */
+    public static String keepCaseProject(String found, String rep) { return keepCaseImpl(found, rep, true); }
+
+    private static String keepCaseImpl(String found, String rep, boolean names) {
         try {
             if (found == null || rep == null || rep.length() == 0) return rep;
             char[] fp = wordLooks(found);
@@ -269,11 +279,12 @@ public final class ReplaceEngine {
                 char look = fp[Math.min(j, n - 1)];
                 char own = rl[j];
                 boolean fixed = own == 'M' || own == 'U' || w.equals("I");
-                if (!fixed && (look == 'C' || look == 'S') && j > 0 && j < rl.length - 1 && isSmall(w)
+                boolean proper = names && (own == 'C' || own == 'S');   // v0.77.0: typed with a capital in names mode = a proper name, never lowered
+                if (!fixed && !proper && (look == 'C' || look == 'S') && j > 0 && j < rl.length - 1 && isSmall(w)
                         && (j >= n || (allTitle && !isSmall(fw.get(j)))) && !startsPart(rep.substring(gapStart, i))) {
                     sb.append(w.toLowerCase(Locale.ROOT));
                 } else {
-                    sb.append(fixed ? w : applyLook(w, look));
+                    sb.append(fixed || (proper && look == 'L') ? w : applyLook(w, look));
                 }
                 j++; i = e; gapStart = e;
             }
@@ -350,7 +361,7 @@ public final class ReplaceEngine {
         return sb.toString();
     }
 
-    /** The older careful rule (v0.29.0): never makes a replacement lower-case. Used in names mode (Opt.smart, Fix names) so a proper noun like Rahul stays Rahul. */
+    /** The older careful rule (v0.29.0): never makes a replacement lower-case. Not called any more since v0.77.0 (names mode uses keepCaseProject); kept because it is public and tested. */
     public static String keepCaseNames(String found, String rep) {
         try {
             if (found == null || rep == null || rep.length() == 0) return rep;

@@ -1,3 +1,12 @@
+v0.77.0 - NEW: Project FIX uses the smart case (Keep case, word by word) too, proper names are protected
+- WHY: Fix (Project terms, Fix names, smart: rules) still used the old names rule: only "ALL CAPS" and "every word Capital" were copied. "Secret world" (first capital only) + "mystery world" gave "mystery world" at the start of a sentence.
+- NOW (Keep ON, the default of Fix): the replacement takes the look of the found text word by word, as in the normal Replace (v0.70.0 / v0.71.0): Secret world > Mystery world, SECRET WORLD > MYSTERY WORLD, Secret World > Mystery World, small words of a Title stay small.
+  SAFEGUARD for names: a replacement word that YOU TYPED WITH A CAPITAL (Jiuzhou, Rahul, Land) is never made lower case and the small-word rule never lowers it. Found "nine provinces divine land" + "Jiuzhou Divine Land" stays "Jiuzhou Divine Land"; ramu > Rahul stays Rahul; RAMU > RAHUL; "Xiao yan" + "Xiao Yan" stays "Xiao Yan" (the normal Keep would give "Xiao yan"). Words typed in lower case follow the found look. Found text with no capital at all = replacement as typed.
+- Not changed: Keep OFF, the normal Replace (Keep case there is exactly v0.71.0), sets / pair lists, matching. No new option, nothing stored, pack(new Opt()) still 0.
+- Code: ReplaceEngine.java (keepCase body is now keepCaseImpl(found, rep, names); new public keepCaseProject; the one call site), ReplaceHelp.java (one sentence). NEW tools/FixCaseTest.java (27 checks: names, the 3-word example, small words, engine, ReplaceRules keep: smart:). All 198 Java test programs green.
+- NOT tested on the phone. No Kotlin changed in this version.
+- Rollback: change keepCaseProject back to keepCaseNames at the one call site.
+
 v0.76.0 - NEW: Recent pairs can be REMOVED one by one (Replace tool)
 - WHY: the "A -> B" chips under the mode row (Recent Find / With pairs) could not be removed: hold did nothing, only the Recent page had "Clear" for ALL.
 - NOW: (1) HOLD a recent chip in the Replace panel = that one pair is removed ("Removed from Recent"). Works in the clean panel and in the old chip row. (2) The Recent page (the pair list opened from the panel) has a x button on every row. "Clear" (all) stays. Only the stored Recent list changes; Find / With and everything else stay.
