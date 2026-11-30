@@ -9,6 +9,7 @@ COMPACT REPLACE UI (PLAN_Compact_Replace_UI.txt, mock = docs/replace-compact-moc
   v0.81.0 (C4) DONE in code: project switcher + row menu (compactSwitcher, showRowMenu).
   v0.82.0 (C5) DONE in code: landscape, big font minimum heights, TalkBack descriptions. Default of rp_compact is STILL OFF (plan: ON only after the owner's phone test; change false -> true in ReplacePanel.compactOn and ProjectUi.compactOn).
   v0.83.0 DONE: owner phone test (LIST 1 / 2 / 3) OK, compact look is now the DEFAULT (ReplaceCompactPlan.DEFAULT_ON = true).
+  v0.84.1: cause of the small keyboard coming back = floatSync failure on the symbols page (see CHANGELOG). v0.84.0 DONE in code: no mini keyboard in the Replace tool (typeView deleted) + touch-to-place cursor on the typed line of the card. Needs the phone checklist in CHANGELOG v0.84.0.
   NEXT: only C6 (OPTIONAL: Sets / pair list / Recent page / Help page in the same language). Kotlin of v0.68 .. v0.83 was never compiled by Claude: paste red GitHub lines first.
   Rule kept: all LOGIC in typing/ReplaceCompactPlan.java (+ tests in tools/), Kotlin only builds Views. Deviation noted in CHANGELOG v0.79.0 (status row 28 dp).
 

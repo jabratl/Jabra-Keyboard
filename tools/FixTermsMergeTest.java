@@ -64,9 +64,9 @@ public class FixTermsMergeTest {
         // ---- typing codes
         ok(has(fv, "api.newNovelInput()") && has(fv, "api.type(13)"), "view: new novel name = typing 13");
         ok(has(fv, "inputBox(\"Name to keep as is\", api.keepInput(), 44, 15f, 14)") && has(fv, "api.type(14)"), "view: name to keep = typing 14");
-        ok(has(rp, "if (typing == 14) head.addView(btn(\"Add\", 1.4f, 34) { commitKeepName() })"), "typeView: Add button for the Keep box");
+        ok(has(rp, "14 -> \"Add\"") && has(rp, "14 -> commitKeepName()"), "main keyboard card: Add button for the Keep box (v0.84.0: the small keyboard is gone)");
         ok(has(rp, "else if (typing == 14) fnKeepIn = v else if (typing == 15) fnPairIn = v else if (typing == 13) novelNameBuf = v else repl = v"), "setCur knows typing 14");
-        ok(has(rp, "else if (typing == 14) 14 else if (typing == 15) 15 else if (typing == 13) 13 else 1;"), "paste picker returns to the Keep box");
+        ok(has(rp, "pasteBack = typing") && has(rp, "startMainKb(pasteBack, true)"), "paste picker returns to the Keep box (main keyboard)");
         ok(has(rp, "typing = if (fnBack) 10 else 0;"), "Done goes back to Fix terms");
 
         // ---- best-of-both features are in the view
@@ -77,7 +77,7 @@ public class FixTermsMergeTest {
         // ---- v0.62.0 PROJECT: one screen next to Replace
         ok(has(rp, "ll.addView(projectBar(), 0)"), "every Replace look gets the Project row");
         ok(has(rp, "private fun runProject()") && has(rp, "fnFix(FixNames.activeRules(rows, null), true)"), "Fix with project runs all terms smartly");
-        ok(has(rp, "else if (typing == 15) head.addView(btn(") && has(rp, "private fun commitPairLine()") && has(rp, "private fun fnDeleteTerm("), "pair line (typing 15), edit and delete exist");
+        ok(has(rp, "15 -> if (fnEditKey.isEmpty()) \"Add\" else \"Save\"") && has(rp, "private fun commitPairLine()") && has(rp, "private fun fnDeleteTerm("), "pair line (typing 15), edit and delete exist");
         ok(has(fv, "inputBox(\"wrong; wrong => right\", api.pairInput(), 44, 15f, 15, editing)") && has(fv, "api.deleteTerm(") && has(fv, "api.editTerm("), "view: add box, edit and delete");
         ok(!has(rp, "FixNamesUi") && !has(rp, "ReplaceModeBar"), "the old Fix terms screen and the mode bar are not used any more");
 

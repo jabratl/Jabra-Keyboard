@@ -30,6 +30,8 @@ object ReplaceMainKb {
      */
     class Card(@JvmField val label: String, @JvmField val value: CharSequence, @JvmField val rows: List<List<Btn>>, @JvmField val only: Boolean) {
         @JvmField var valueView: android.widget.TextView? = null
+        /** v0.84.0 (TAPCARET): a touch on the typed line gives the character boundary of the SHOWN text that was touched; the panel moves the caret there. null = touch does nothing. */
+        @JvmField var onCaret: ((Int) -> Unit)? = null
     }
 
     @JvmStatic var sink: Sink? = null

@@ -30,7 +30,7 @@ import com.mgb.keyboard.typing.ReplaceCompactPlan   // v0.80.0 (C3)
  *   [Whole words] [Paste list] [Search]   |   term cards: right form, "N in text" badge, wrong-form chips, X (tap twice)   |   [Fix N in text]
  *   After a fix the Fix button is replaced by a bar "Fixed N in the text  Undo".
  * The Project button opens the project list IN PLACE of the lower part (same height, no overlay): projects, + New project, No project, Delete (2 taps).
- * Typing still happens in the Replace mini keyboard (typing codes 12 search, 13 new project name, 14 name to keep, 15 the pair line). The mock's inline keyboard is NOT built.
+ * Typing happens with the MAIN keyboard (v0.84.0: the Replace mini keyboard is gone) (typing codes 12 search, 13 new project name, 14 name to keep, 15 the pair line). The mock's inline keyboard is NOT built.
  * Colours come from the keyboard theme (JabraTokens), buttons are the Clean look buttons (ReplaceClean.button). Everything is saved at once, as before.
  * Built in try / catch by the caller; any error = the panel falls back to the Sets screen. Kotlin NOT compiled here, phone NOT tested.
  * Older notes (v0.62.0): this screen replaced the old "Fix terms" screen; Back = Replace with the project active.
@@ -87,7 +87,7 @@ class ProjectUi(private val ctx: Context, private val prefs: JabraPrefs, private
         fun editKey(): String = ""               // Rule.find of the term being edited ("" = a new term)
         // v0.67.0 (RENAME): hold a project in the list = Rename / Delete (also for a project that is not active)
         fun deleteProject(name: String): String = ""   // delete this project with its terms and Keep as is names (the list asks twice)
-        fun startRename(name: String) { }              // open the mini keyboard (typing code 16) with this name; Rename saves it
+        fun startRename(name: String) { }              // open the main keyboard (typing code 16) with this name; Rename saves it
         fun clearQuery() { }                           // v0.80.0 (C3): empty the search box (the compact look closes the search with its x)
     }
 
@@ -171,7 +171,7 @@ class ProjectUi(private val ctx: Context, private val prefs: JabraPrefs, private
         return r
     }
 
-    /** A tap-to-type box: the real typing happens in the Replace mini keyboard (code = which). [edge] = accent border (a term is being edited). */
+    /** A tap-to-type box: the real typing happens with the main keyboard + its card (code = which). [edge] = accent border (a term is being edited). */
     private fun inputBox(placeholder: String, value: String, hDp: Int, sp: Float, which: Int, edge: Boolean = false): TextView {
         val t = TextView(ctx)
         val has = value.isNotEmpty()

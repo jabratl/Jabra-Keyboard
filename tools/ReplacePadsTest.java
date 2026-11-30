@@ -52,7 +52,46 @@ public class ReplacePadsTest {
         String vw = ReplacePads.view(longT, 100, 60);
         t("view long = window with caret and ellipsis", vw.contains("\u258F") && vw.startsWith("\u2026") && vw.endsWith("\u2026") && vw.length() <= 64);
         t("view null safe", ReplacePads.view(null, 5, 60).equals("\u258F") && ReplacePads.insertAt(null, 0, "a").equals("a") && ReplacePads.backspaceAt(null, 0).isEmpty());
+        // v0.84.0 (TAPCARET): touch on the typed line -> index in the field
+        t("tap: start / middle / end", ReplacePads.indexFromViewOffset("abcd", 2, 60, 0) == 0 && ReplacePads.indexFromViewOffset("abcd", 2, 60, 1) == 1 && ReplacePads.indexFromViewOffset("abcd", 2, 60, 5) == 4);
+        t("tap: on the caret mark = caret stays", ReplacePads.indexFromViewOffset("abcd", 2, 60, 2) == 2 && ReplacePads.indexFromViewOffset("abcd", 2, 60, 3) == 2);
+        t("tap: after the caret", ReplacePads.indexFromViewOffset("abcd", 2, 60, 4) == 3);
+        t("tap: empty / null field", ReplacePads.indexFromViewOffset("", 0, 60, 3) == 0 && ReplacePads.indexFromViewOffset(null, 0, 60, 0) == 0);
+        t("tap: negative offset", ReplacePads.indexFromViewOffset("abcd", 2, 60, -5) == 0);
+        t("tap: every offset of a short text moves to that boundary", tapAll("hello world", 5));
+        t("tap: long text window (from 70, caret 100)", ReplacePads.indexFromViewOffset(longT, 100, 60, 1) == 70 && ReplacePads.indexFromViewOffset(longT, 100, 60, 16) == 85 && ReplacePads.indexFromViewOffset(longT, 100, 60, 31) == 100 && ReplacePads.indexFromViewOffset(longT, 100, 60, 33) == 101 && ReplacePads.indexFromViewOffset(longT, 100, 60, 62) == 130);
+        t("tap: leading ellipsis = start of the window", ReplacePads.indexFromViewOffset(longT, 100, 60, 0) == 70);
+        t("tap: beyond the end of a long window", ReplacePads.indexFromViewOffset(longT, 100, 60, 500) == 130);
+        t("tap: never inside an emoji", ReplacePads.indexFromViewOffset("a\uD83D\uDE00b", 4, 60, 2) == 1 || ReplacePads.indexFromViewOffset("a\uD83D\uDE00b", 4, 60, 2) == 3);
+        t("tap: view and index agree for every caret", tapRoundTrip());
         System.out.println("ReplacePadsTest: " + ok + " ok, " + bad + " failed");
         if (bad > 0) System.exit(1);
+    }
+    /** For a short text, touching boundary d of view(text, caret) must give the character index that d stands for. */
+    static boolean tapAll(String text, int caret) {
+        String shown = ReplacePads.view(text, caret, 60);
+        int mark = shown.indexOf('\u258F');
+        for (int d = 0; d <= shown.length(); d++) {
+            int expect = d <= mark ? d : d - 1;
+            if (d == mark + 1) expect = mark;
+            int got = ReplacePads.indexFromViewOffset(text, caret, 60, d);
+            if (got != expect) return false;
+        }
+        return true;
+    }
+
+    /** Moving the caret to the index a touch gives, then showing again, puts the mark where the touch was (short text). */
+    static boolean tapRoundTrip() {
+        String text = "abc def ghi";
+        for (int caret = 0; caret <= text.length(); caret++) {
+            String shown = ReplacePads.view(text, caret, 60);
+            for (int d = 0; d <= shown.length(); d++) {
+                int idx = ReplacePads.indexFromViewOffset(text, caret, 60, d);
+                String again = ReplacePads.view(text, idx, 60);
+                int m = again.indexOf('\u258F');
+                if (m != idx) return false;
+            }
+        }
+        return true;
     }
 }

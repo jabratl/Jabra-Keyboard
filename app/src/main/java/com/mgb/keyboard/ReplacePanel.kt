@@ -45,7 +45,7 @@ import com.mgb.keyboard.typing.ReplaceRules
  * Engine = typing/ReplaceEngine.java (pure Java, tested). Keys of the small keyboard = typing/ReplacePads.java.
  * Main view: Find / With boxes (tap = type; Sel = take the selected text; Clip = take the clipboard), options (Text | Word | Regex, Aa, \n),
  * live match count + preview of the first matches, [Replace all (N)] [1st] [In: Field / Selection] [Undo / Copy].
- * Typing view: an IME panel cannot hold a normal text box, so a small keyboard is drawn inside the panel (same idea as the clipboard search):
+ * Typing: an IME panel cannot hold a normal text box, so the MAIN keyboard types into the field and a floating card shows the typed line (v0.84.0: the old small keyboard drawn inside the panel is gone; it used to be the same idea as the clipboard search):
  * pages abc | #+= (with regex helper keys) (v0.42.0: the Bangla pages were removed). Typing only updates one text line (no rebuild per key).
  * Source = the selected text or the whole field (same reader as the Formatter / Text tools: FmtIo). Replace on the WHOLE field = two taps (Sure?) + Undo.
  * Saved: ONLY the option switches (pref rp_opt, one number). Find / With texts stay in memory while the keyboard runs (never written to disk).
@@ -245,7 +245,25 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         refresh()
     }
 
-    fun build(): View? = try { PeekPopup.dismiss(); if (typing != 0 && compactPop != 0) { try { ReplaceCompactPop.dismiss(false) } catch (_: Throwable) { }; compactPop = 0 }; if (mkOn) { ReplaceMainKb.sink = null; mkClear() }; if (typing != 0) { try { fwin?.hide() } catch (_: Throwable) { } }; if (typing == 3) setsViewPick() else if (typing == 4) recentView() else if (typing == 5) helpView() else if (typing == 6) replacePicker() else if (typing == 8) pairsView() else if (typing == 10) fnView() else if (typing != 0) typeView() else mainViewPick() } catch (_: Throwable) { null }   // v0.26.0 (R3): 4 = Recent pairs; Pick = new look when panel_ui = New, else the classic view
+    fun build(): View? = try {
+        PeekPopup.dismiss()
+        if (typing != 0 && compactPop != 0) { try { ReplaceCompactPop.dismiss(false) } catch (_: Throwable) { }; compactPop = 0 }
+        if (mkKind(typing)) {
+            // v0.84.0 (NOMINI): there is NO small keyboard any more. The panel was asked to draw while a field is being typed (a symbols page, a theme / size change ...):
+            // the main keyboard just goes on (null = MgbIme shows the letters, with the typing card). If it cannot (password field), back to the screen we came from.
+            if (startMainKb(typing, true, false)) null else { mkReset(); buildDispatch() }
+        } else {
+            if (mkOn) { ReplaceMainKb.sink = null; mkClear() }
+            buildDispatch()
+        }
+    } catch (_: Throwable) { null }   // v0.26.0 (R3): 4 = Recent pairs; Pick = new look when panel_ui = New, else the classic view
+
+    private fun buildDispatch(): View? {
+        if (typing != 0) { try { fwin?.hide() } catch (_: Throwable) { } }
+        return if (typing == 3) setsViewPick() else if (typing == 4) recentView() else if (typing == 5) helpView() else if (typing == 6) replacePicker() else if (typing == 8) pairsView() else if (typing == 10) fnView() else mainViewPick()
+    }
+
+    private fun mkReset() { mkClear(); ReplaceMainKb.sink = null; typing = if (fnBack) 10 else 0; fnBack = false; valueTv = null; keysBox = null }
 
     // ------------------------------------------------------------------ main view
 
@@ -408,8 +426,10 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
     }
 
     private fun startTyping(which: Int) {
-        if (startMainKb(which)) return   // v0.68.0 (MAINKB): the main keyboard types into Find / With (any problem = the small keyboard below)
-        typing = which; padPage = 0; shift = false; confirmAll = false; caretPos = cur().length
+        if (startMainKb(which)) return   // the MAIN keyboard types into every field of the Replace tool (there is no small keyboard any more, v0.84.0)
+        mkReset()
+        val why = if ((which == 1 || which == 2) && io.blocked()) "Not available in password fields." else "Could not open the keyboard here."
+        if (which in 12..16) { typing = 10; fnToast = why } else { typing = 0; msg = why }
         refresh()
     }
 
@@ -417,7 +437,8 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
     // Fields: Find, With, and the project fields (Search terms, New project, Keep as is, Term line, Rename). Tap a field = the Replace panel goes away and the normal letters keyboard comes.
     // What used to sit beside the small keyboard (the typed line, Paste / v / Sel / Clear, Add / Save / Rename / Next, Done) is drawn in the FLOATING window (ReplaceMainKb.Card).
     // Find / With also keep the preview (count, rows) in the window. Typed keys go to the field (ReplaceMainKb.kt + hooks in MgbIme), never to the app's text field.
-    // Done / Enter = back, exactly as the old Done. Any problem (password field, window fails, switch OFF) = the old small keyboard (typeView).
+    // Done / Enter = back, exactly as the old Done. v0.84.0 (NOMINI): the small keyboard (typeView) is GONE: a password field = a message and you stay where you were; a panel redraw while typing = the main keyboard goes on (build()).
+    // v0.84.0 (TAPCARET): touch (or slide) on the typed line of the card = the cursor goes to that letter (mkTapCaret, typing/ReplacePads.indexFromViewOffset).
     private var mkOn = false
     private var mkReturn = false   // the paste list was opened from this mode: come back to the main keyboard
     private var mkComp = ""
@@ -426,7 +447,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
     private val mkHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val mkRun = Runnable { mkLive() }
 
-    private fun mainKbSwitch(): Boolean = try { prefs.bool("rp_mainkb", true) } catch (_: Throwable) { true }
+    private fun mainKbSwitch(): Boolean = true   // v0.84.0 (NOMINI): no switch any more, the main keyboard is the only keyboard of the Replace tool
 
     private fun mkKind(which: Int): Boolean = which == 1 || which == 2 || (which in 12..16)
     private fun mkPreview(): Boolean = typing == 1 || typing == 2
@@ -441,7 +462,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         override fun onAbort() { mkEnd() }
     }
 
-    private fun startMainKb(which: Int, keepCaret: Boolean = false): Boolean {
+    private fun startMainKb(which: Int, keepCaret: Boolean = false, show: Boolean = true): Boolean {
         if (!mainKbSwitch() || !mkKind(which)) return false
         return try {
             if ((which == 1 || which == 2) && io.blocked()) return false
@@ -449,7 +470,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
             caretPos = if (keepCaret) ReplacePads.clampCaret(cur(), caretPos) else cur().length
             mkComp = ""; mkOn = true
             ReplaceMainKb.sink = mkSink
-            host.showLetters()
+            if (show) host.showLetters()
             true
         } catch (_: Throwable) { mkOn = false; ReplaceMainKb.sink = null; false }
     }
@@ -472,7 +493,28 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         val base = cur()
         val c = ReplacePads.clampCaret(base, caretPos)
         val shown = if (mkComp.isEmpty()) base else base.substring(0, c) + mkComp + base.substring(c)
-        return ReplacePads.view(shown, c + mkComp.length, 60)
+        return ReplacePads.view(shown, c + mkComp.length, MK_VIEW_MAX)
+    }
+
+    private val MK_VIEW_MAX = 60
+
+    /** v0.84.0 (TAPCARET): a touch on the typed line of the card: [offset] = the boundary of the SHOWN text that was touched. The caret goes to that letter (an Avro word in progress is committed first). */
+    private fun mkTapCaret(offset: Int) {
+        try {
+            val base = cur()
+            val c = ReplacePads.clampCaret(base, caretPos)
+            val shown = if (mkComp.isEmpty()) base else base.substring(0, c) + mkComp + base.substring(c)
+            val idx = ReplacePads.indexFromViewOffset(shown, c + mkComp.length, MK_VIEW_MAX, offset)
+            if (mkComp.isNotEmpty()) {
+                try { host.commitWord() } catch (_: Throwable) { }
+                mkComp = ""
+                caretPos = ReplacePads.clampCaret(cur(), idx)
+                mkAfter()
+            } else {
+                caretPos = ReplacePads.clampCaret(cur(), idx)
+                mkShow()
+            }
+        } catch (_: Throwable) { }
     }
 
     private fun mkPrimaryLabel(): String = when (typing) {
@@ -505,7 +547,9 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
             } catch (_: Throwable) { }
         }
         rows.add(r2)
-        return ReplaceMainKb.Card(mkLabel(), mkShownText(), rows, !mkPreview())
+        val card = ReplaceMainKb.Card(mkLabel(), mkShownText(), rows, !mkPreview())
+        card.onCaret = { off -> mkTapCaret(off) }   // v0.84.0 (TAPCARET)
+        return card
     }
 
     /** v0.75.0 (P1 / P2): a helper key of the card (\n, \t, regex pieces): put at the caret, then the caret moves back for ( ) and [ ]. The first \n / \t turns the "\n as new line" option ON (as the small keyboard did). */
@@ -589,6 +633,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         try {
             if (!mkOn) return
             val anchor = mkAnchor ?: return
+            if (anchor.windowToken == null) return   // v0.84.1: the symbols / number page is on screen (the strip above the letters is gone): the card stays as it is, its typed line is updated in place (mkShow); the preview refreshes when the letters come back
             val card = mkCardNow()
             mkCard = card
             if (mkPreview()) {
@@ -1221,7 +1266,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
 
     private fun floatSwitch(): Boolean = try { prefs.bool("rp_float", false) } catch (_: Throwable) { false }
 
-    private fun winShows(): Boolean = try { if (mkOn) !fwinFail else (floatSwitch() && !fwinFail && ReplaceFloat.sanitizeState(prefs.int("rp_float_state", ReplaceFloat.OPEN)) != ReplaceFloat.CLOSED) } catch (_: Throwable) { false }   // v0.69.0: while the main keyboard types the window is the typing card, always
+    private fun winShows(): Boolean = try { if (mkOn) true else (floatSwitch() && !fwinFail && ReplaceFloat.sanitizeState(prefs.int("rp_float_state", ReplaceFloat.OPEN)) != ReplaceFloat.CLOSED) } catch (_: Throwable) { false }   // v0.69.0: while the main keyboard types the window is the typing card, always
 
     private fun toggleFloat() {
         val closed = ReplaceFloat.sanitizeState(prefs.int("rp_float_state", ReplaceFloat.OPEN)) == ReplaceFloat.CLOSED || fwinFail
@@ -1232,15 +1277,25 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
 
     private fun floatSync(anchor: View, snap: ReplaceFloat.Snap, tab: Int, a: ReplaceFloatView.Actions) {
         try {
-            val w = fwin ?: ReplaceFloatWin(ctx, prefs) { v -> host.feedback(v) }.also { it.onChange = { if (mkOn) mkLive() else refresh() }; it.onFail = { r -> fwinFail = true; try { fwin?.hide() } catch (_: Throwable) { }; msg = "Float window failed: " + r.take(70); refresh() }; fwin = it }
+            val w = fwin ?: ReplaceFloatWin(ctx, prefs) { v -> host.feedback(v) }.also { it.onChange = { if (mkOn) mkLive() else refresh() }; it.onFail = { r -> floatFailed(r) }; fwin = it }
             if (!winShows()) { w.hide(); return }
-            if (!w.show(anchor, snap, tab, a)) { fwinFail = true; w.hide(); msg = "Float window failed: " + w.lastError.take(70); refresh() }   // v0.39.4: the reason is shown in the note line
+            if (!w.show(anchor, snap, tab, a)) { floatFailed(w.lastError) }   // v0.39.4: the reason is shown in the note line
         } catch (e: Throwable) {
-            fwinFail = true
-            msg = "Float window failed: " + (e.javaClass.simpleName)
-            try { fwin?.hide() } catch (_: Throwable) { }
-            refresh()
+            floatFailed(e.javaClass.simpleName)
         }
+    }
+
+    /**
+     * v0.84.1 (NOMINI 2): the floating window could not be drawn. While the MAIN keyboard types (mkOn) this must NEVER redraw the panel: that used to bring back the small keyboard
+     * (seen on the phone: Backspace on the symbols page = the anchor was gone = show() failed = refresh() = small keyboard). Now: a short message, the typing goes on.
+     * Outside typing: as before (the old inline preview comes back).
+     */
+    private fun floatFailed(reason: String) {
+        if (mkOn) { try { fwin?.hide() } catch (_: Throwable) { }; note("Typing card failed: " + reason.take(60)); return }
+        fwinFail = true
+        try { fwin?.hide() } catch (_: Throwable) { }
+        msg = "Float window failed: " + reason.take(70)
+        refresh()
     }
 
     // ------------------------------------------------------------------ v0.53.0 (DIFF): ONE-SCREEN Find & Replace with a diff preview (look of docs/replace-redesign-mock.html).
@@ -3164,13 +3219,6 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
             })
             root.addView(fw)
         } catch (_: Throwable) { }
-        try {   // v0.68.0 (MAINKB): switch of "main keyboard types into Find / With" (pref rp_mainkb, default ON; OFF = the small keyboard of the Replace panel)
-            val mk = row()
-            mk.addView(UiKit.chip(ctx, prefs, if (mainKbSwitch()) "\u2713 Main keyboard for typing in Replace (tap = small keyboard)" else "Small keyboard for typing in Replace (tap = main keyboard)", mainKbSwitch(), 34, { v -> host.feedback(v) }) {
-                prefs.setBool("rp_mainkb", !mainKbSwitch()); refresh()
-            })
-            root.addView(mk)
-        } catch (_: Throwable) { }
         try {   // v0.78.0 (C1): switch of the compact look (pref rp_compact, default OFF; the look itself arrives in v0.79.0)
             val cp = row()
             cp.addView(UiKit.chip(ctx, prefs, if (compactOn()) "\u2713 Compact look: ON (tap = off)" else "Compact look: OFF (tap = on)", compactOn(), 34, { v -> host.feedback(v) }) {
@@ -3294,7 +3342,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         return root
     }
 
-    // ------------------------------------------------------------------ typing view (small keyboard)
+    // ------------------------------------------------------------------ the field being typed (cur / setCur / typeText: used by the main keyboard card)
 
     private fun cur(): String = if (typing == 16) projRenBuf else if (typing == 1) find else if (typing == 12) fnQuery else if (typing == 14) fnKeepIn else if (typing == 15) fnPairIn else if (typing == 13) novelNameBuf else repl   // v0.57.0 (FX1): 12 = the search box of Fix names
     private fun setCur(v: String) { if (typing == 16) projRenBuf = v else if (typing == 1) find = v else if (typing == 12) fnQuery = v else if (typing == 14) fnKeepIn = v else if (typing == 15) fnPairIn = v else if (typing == 13) novelNameBuf = v else repl = v; confirmAll = false }
@@ -3318,61 +3366,7 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         setCur(n); showValue()
     }
 
-    private fun typeTok(tok: String) {
-        var v = ReplacePads.value(tok)
-        if (shift && padPage == 0) { v = v.uppercase(); shift = false; fillKeys() }
-        if ((v == "\\n" || v == "\\t") && opt.mode != ReplaceEngine.MODE_REGEX && !opt.escapes) { opt.escapes = true; saveOpt(); msg = "Option \\n turned ON (it makes \\n a new line)" }
-        typeText(v)
-    }
 
-    private fun typeView(): View {
-        val root = LinearLayout(ctx)
-        root.orientation = LinearLayout.VERTICAL
-        paintBg(root)
-        root.setPadding(dp(2), dp(4), dp(2), dp(4))
-
-        val head = row()
-        val tv = TextView(ctx)
-        tv.textSize = 15f
-        tv.setTextColor(ink())
-        tv.setPadding(dp(8), 0, dp(4), 0)
-        tv.gravity = android.view.Gravity.CENTER_VERTICAL
-        tv.maxLines = 1
-        val lp = LinearLayout.LayoutParams(0, dp(34), 3.2f)
-        lp.setMargins(dp(2), dp(2), dp(2), dp(2))
-        tv.layoutParams = lp
-        head.addView(tv)
-        valueTv = tv
-        if (miniOn()) { try { tv.background = UiKit.cardBackground(ctx, prefs, false, false); tv.setPadding(dp(10), 0, dp(6), 0) } catch (_: Throwable) { } }   // v0.38.1 (P2): the typed text sits in a card
-        head.addView(btn("Clear", 1f, 34) { setCur(""); caretPos = 0; showValue() })
-        if (typing == 14) head.addView(btn("Add", 1.4f, 34) { commitKeepName() })   // v0.60.0: Keep as is box
-        else if (typing == 15) head.addView(btn(if (fnEditKey.isEmpty()) "Add" else "Save", 1.4f, 34) { commitPairLine() })   // v0.62.0
-        else if (typing == 13) head.addView(btn("Add project", 1.4f, 34) { commitNovelName() })   // v0.58.7
-        else if (typing == 16) head.addView(btn("Rename", 1.4f, 34) { commitRename() })   // v0.67.0
-        else head.addView(btn(if (typing == 1) "Next: With" else "Next: Find", 1.4f, 34) { typing = if (typing == 1) 2 else 1; padPage = 0; shift = false; caretPos = cur().length; refresh() })
-        root.addView(head)
-        showValue()
-
-        // v0.38.0 (P1): paste keys. Paste = latest copy at the cursor; hold Paste or tap the arrow = pick from Recent / Pinned; Sel = the selected text of the field; hold on the Find / With line = paste
-        try {
-            val pr = row()
-            val pb = btn("Paste", 1.6f, 32) { pasteCur(latestCopy()) }
-            if (miniOn()) accentButton(pb, JabraTokens.ACCENT)   // v0.38.1 (P2): Paste = the one filled key
-            try { pb.setOnLongClickListener { v -> try { host.feedback(v) } catch (_: Throwable) { }; openPicker(); true } } catch (_: Throwable) { }
-            pr.addView(pb)
-            pr.addView(btn("\u25BE", 0.7f, 32) { openPicker() })
-            pr.addView(btn("Sel", 1f, 32) { pasteSel() })
-            root.addView(pr)
-            tv.setOnLongClickListener { v -> try { host.feedback(v) } catch (_: Throwable) { }; pasteCur(latestCopy()); true }
-        } catch (_: Throwable) { }
-
-        val box = LinearLayout(ctx)
-        box.orientation = LinearLayout.VERTICAL
-        root.addView(box)
-        keysBox = box
-        fillKeys()
-        return root
-    }
 
     // ------------------------------------------------------------------ v0.38.0 (P1): paste into Find / With
 
@@ -3395,7 +3389,6 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
         pasteCur(s)
     }
 
-    private fun openPicker() { pasteBack = if (typing == 16) 16 else if (typing == 2) 2 else if (typing == 12) 12 else if (typing == 14) 14 else if (typing == 15) 15 else if (typing == 13) 13 else 1; pasteTab = 0; typing = 6; refresh() }
 
     /** v0.68.1: a clip (or several, joined by new lines) was chosen in the paste list: put it in, then back to the typing view (small or main keyboard). */
     private fun pickDone(t: String) {
@@ -3424,27 +3417,4 @@ class ReplacePanel(private val ctx: Context, private val host: JabraHost, privat
             { pasteTicks.clear(); refresh() })
     }
 
-    private fun fillKeys() {
-        val box = keysBox ?: return
-        box.removeAllViews()
-        for (ri in 0..3) {
-            val r = row()
-            if (padPage == 0 && ri == 3) r.addView(btn((if (shift) "\u2713" else "") + "Aa", 1.4f, 34) { shift = !shift; fillKeys() })
-            for (tok in ReplacePads.tokens(padPage, ri)) {
-                val lab = ReplacePads.label(tok)
-                r.addView(btn(if (shift && padPage == 0) lab.uppercase() else lab, 1f, 34) { typeTok(tok) })
-            }
-            box.addView(r)
-        }
-        val bot = row()
-        bot.addView(btn(ReplacePads.PAGE_NAMES[ReplacePads.next(padPage)], 1.3f, 34) { padPage = ReplacePads.next(padPage); shift = false; fillKeys() })
-        bot.addView(btn("\u25C0", 0.8f, 34) { caretPos = ReplacePads.left(cur(), caretPos); showValue() })   // v0.29.0: caret left / right
-        bot.addView(btn("\u25B6", 0.8f, 34) { caretPos = ReplacePads.right(cur(), caretPos); showValue() })
-        bot.addView(btn("\u2423", 2.2f, 34) { typeText(" ") })
-        bot.addView(btn("\u232B", 1.3f, 34) { backKey() })
-        val doneB = btn("\u2713 Done", 1.4f, 34) { typing = if (fnBack) 10 else 0; fnBack = false; valueTv = null; keysBox = null; readSource(false); refresh() }   // v0.57.0 (FX1): Fix names gets you back; v0.58.7: the novel name box goes back to the Novels list
-        if (miniOn()) accentButton(doneB, JabraTokens.ACCENT)   // v0.38.1 (P2)
-        bot.addView(doneB)
-        box.addView(bot)
-    }
 }

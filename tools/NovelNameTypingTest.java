@@ -30,11 +30,14 @@ public class NovelNameTypingTest {
         ok(has(rp, "else if (typing == 13) novelNameBuf else repl"), "cur() knows typing 13");
         ok(has(rp, "else if (typing == 13) novelNameBuf = v else repl = v"), "setCur() knows typing 13");
         ok(has(rp, "else if (typing == 13) \"Project: \""), "showValue() label for typing 13");
-        ok(has(rp, "if (typing == 13) head.addView(btn(\"Add project\""), "typeView has the Add novel button");
+        ok(has(rp, "13 -> \"Add project\"") && has(rp, "13 -> commitNovelName()"), "main keyboard card has the Add project button (v0.84.0)");
         ok(has(rp, "fun commitNovelName()"), "commitNovelName exists");
         ok(has(rp, "val r = fnAddNovel(novelNameBuf)"), "commit uses the tested fnAddNovel (NovelBook.add + verified save)");
         ok(has(rp, "typing = if (fnBack) 10 else 0;"), "Done leaves the name / keep box back to Fix terms (v0.60.0: no old Novels list any more)");
-        ok(has(rp, "else if (typing == 13) 13 else 1"), "paste picker returns to the name box");
+        ok(has(rp, "pasteBack = typing") && has(rp, "startMainKb(pasteBack, true)"), "paste picker returns to the name box (main keyboard)");
+        ok(!has(rp, "private fun typeView(") && !has(rp, "private fun fillKeys(") && !has(rp, "private fun openPicker("), "v0.84.0: the small keyboard (typeView / fillKeys / openPicker) does not exist any more");
+        ok(has(rp, "card.onCaret = { off -> mkTapCaret(off) }") && has(rp, "private fun mkTapCaret("), "v0.84.0: touch on the typed line moves the cursor");
+        ok(has(rp, "private fun floatFailed(reason: String)") && has(rp, "if (anchor.windowToken == null) return") && has(rp, "if (mkOn) true else ("), "v0.84.1: a float failure while the main keyboard types never redraws the panel / switches the card off");
         ok(has(rp, "if (which == 13) novelNameBuf = \"\""), "api.type(13) starts with an empty name");
         ok(!has(rp, "fun showNovelNameDialog()") && !has(rp, "fun novelsView()"), "v0.60.0: the old Novels screen and its dialog starter are gone");
         ok(has(rp, "else if (typing == 14) fnKeepIn else if (typing == 15) fnPairIn else if (typing == 13) novelNameBuf else repl"), "cur() also knows typing 14 (Keep as is box)");

@@ -100,9 +100,8 @@ public final class ReplacePads {
         return c0.substring(0, from) + c0.substring(c);
     }
 
-    /** Text for the one-line display: caret mark (U+258F) at the caret; long text = a window of about max characters around the caret with ellipsis marks. */
-    public static String view(String cur, int caret, int max) {
-        String c0 = cur == null ? "" : cur;
+    /** The window [from, to) of cur shown around the caret c (max characters), same rules for view() and indexFromViewOffset(). Returns {from, to, c}. */
+    private static int[] win(String c0, int caret, int max) {
         int c = clampCaret(c0, caret);
         int from = 0, to = c0.length();
         if (c0.length() > max) {
@@ -114,6 +113,37 @@ public final class ReplacePads {
             if (c < from) c = from;
             if (c > to) c = to;
         }
+        return new int[] { from, to, c };
+    }
+
+    /** Text for the one-line display: caret mark (U+258F) at the caret; long text = a window of about max characters around the caret with ellipsis marks. */
+    public static String view(String cur, int caret, int max) {
+        String c0 = cur == null ? "" : cur;
+        int[] w = win(c0, caret, max);
+        int from = w[0], to = w[1], c = w[2];
         return (from > 0 ? "\u2026" : "") + c0.substring(from, c) + "\u258F" + c0.substring(c, to) + (to < c0.length() ? "\u2026" : "");
+    }
+
+    /**
+     * v0.84.0 (TAPCARET): a touch on the typed line of the typing card. [offset] = the character boundary of the SHOWN text (view(cur, caret, max)) that was touched
+     * (TextView.getOffsetForPosition). Returns the index in cur where the caret goes (never inside a surrogate pair, never throws).
+     * The caret mark and the leading ellipsis are not characters of cur: a touch on the mark = the caret stays, a touch on the leading ellipsis = the start of the window.
+     */
+    public static int indexFromViewOffset(String cur, int caret, int max, int offset) {
+        try {
+            String c0 = cur == null ? "" : cur;
+            int[] w = win(c0, caret, max);
+            int from = w[0], to = w[1], c = w[2];
+            int lead = from > 0 ? 1 : 0;
+            int markPos = lead + (c - from);
+            int d = offset < 0 ? 0 : offset;
+            int idx;
+            if (d <= lead) idx = from;
+            else if (d <= markPos) idx = from + (d - lead);
+            else idx = c + (d - markPos - 1);
+            if (idx < from) idx = from;
+            if (idx > to) idx = to;
+            return clampCaret(c0, idx);
+        } catch (Throwable e) { return clampCaret(cur, caret); }
     }
 }

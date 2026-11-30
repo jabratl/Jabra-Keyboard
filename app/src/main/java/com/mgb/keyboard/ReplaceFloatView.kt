@@ -14,6 +14,7 @@ import android.text.style.BackgroundColorSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
@@ -377,6 +378,20 @@ class ReplaceFloatView(private val ctx: Context, private val prefs: JabraPrefs, 
         v.setPadding(dp(8), dp(6), dp(8), dp(6))
         try { v.background = shape(Color.TRANSPARENT, JabraTokens.cardStroke(prefs, false, false), JabraTokens.R_SM) } catch (_: Throwable) { }
         v.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        v.contentDescription = c.label + " text. Touch a letter to move the cursor there."
+        v.setOnTouchListener { view, ev ->   // v0.84.0 (TAPCARET): touch (or slide) on the typed line = the cursor goes to that letter
+            val cb = c.onCaret
+            if (cb == null) false
+            else when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    try { view.parent?.requestDisallowInterceptTouchEvent(true) } catch (_: Throwable) { }
+                    try { cb((view as TextView).getOffsetForPosition(ev.x, ev.y)) } catch (_: Throwable) { }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> true
+                else -> false
+            }
+        }
         line.addView(v)
         c.valueView = v
         col.addView(line)
