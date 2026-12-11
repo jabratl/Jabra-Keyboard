@@ -1,3 +1,15 @@
+v0.84.2 - FIX: Formatter "Clip" list: Newest was not really newest, and there was no Oldest
+- SEEN: in Formatter > Clip > "tap to choose another" the Sort button only had Newest / Longest. Newest was also wrong when a clip was pinned.
+- CAUSE: the list came from the clipboard history view, which is "pinned clips first, then the rest" - not copy-time order. So pinned old clips showed on top and the "Latest" tag sat on the wrong clip. Oldest did not exist.
+- FIX 1 (real time order): MgbIme gives the picker the history sorted by the real copy time (same time record the clipboard panel uses). Clips whose time is unknown (very old ones) come last, in their old order. Nothing known at all = the old order.
+- FIX 2 (Oldest): Sort button now cycles Newest > Oldest > Longest. Oldest = the same list reversed, so it shows the 40 OLDEST clips, oldest first (the 40-clip cut used to hide them). Saved choice still works (0 Newest, 1 Longest, 2 Oldest).
+- The "Latest" tag always stays on the newest copied clip, in every sort. Filters (All / Long / Short / Bangla / HTML) and the counts work on every sort as before.
+- NOT changed: "Latest (system clipboard)" button, Text / Clip / HTML source, formatting, clipboard panel, any pref.
+- TESTED here: tools/ClipPickPlanTest 46/46 (new checks: Oldest = Newest reversed, oldest 40 of 60, Latest tag, newestFirst order). Kotlin NOT compiled here (no kotlinc), phone NOT tested.
+- CHECK ON THE PHONE: pin an OLD clip, copy 3 new texts. Formatter > Clip > choose another: Newest = the 3 new first and the pinned old one later; tap Sort > Oldest = the pinned old one near the top, newest at the bottom with "Latest"; tap again = Longest; again = Newest.
+- If the Kotlin build is red: MgbIme.kt line "private val fmtPanel" (search "v0.84.2").
+- Code: PATCH typing/ClipPickPlan.java, MgbIme.kt, tools/ClipPickPlanTest.java, app/build.gradle.kts (0.84.2), CHANGELOG.txt.
+
 v0.84.1 - NOMINI 2: the REAL cause of the small keyboard coming back (found in the owner's screen recording). Includes v0.84.0.
 - SEEN IN THE VIDEO: Replace > Find, typing with the main keyboard; ?123 (symbols page) then Backspace (or a symbol) = the card disappeared and the SMALL keyboard (Find: hs..., Done) came back; later the Project term line opened the main keyboard WITHOUT the card.
 - CAUSE: on the symbols / number page the strip above the letters (the anchor of the floating card) is gone, so ReplaceFloatWin.show() returned false (no window token). floatSync() answered with fwinFail = true + refresh(): refresh() redrew the panel = the small keyboard (v0.83) and fwinFail = true switched the card OFF for every later typing (no card in Project) until the Replace tool was reopened.

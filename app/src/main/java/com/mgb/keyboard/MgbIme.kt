@@ -119,7 +119,7 @@ class MgbIme : InputMethodService() {
     private val switcher by lazy { ImeSwitcher(this) }   // v0.1.1 Globe / Voice key
     private val pcState = com.mgb.keyboard.typing.PcState()   // v0.1.2 PC mode state (mode itself = pref pc_mode)
     private var pcRows: PcRows? = null   // v0.1.2
-    private val fmtPanel by lazy { FormatterPanel(this, host, ImeFmtIo(this) { pwdField }) { try { clipStore.view("").map { Pair(it.text, clipStore.fmtOf(it.text)) } } catch (_: Throwable) { emptyList() } } }   // v0.0.8 novel formatter
+    private val fmtPanel by lazy { FormatterPanel(this, host, ImeFmtIo(this) { pwdField }) { try { val all = clipStore.view(""); val ord = com.mgb.keyboard.typing.ClipPickPlan.newestFirst(LongArray(all.size) { i -> clipStore.madeOf(all[i].text) }); ord.map { i -> Pair(all[i].text, clipStore.fmtOf(all[i].text)) } } catch (_: Throwable) { emptyList() } } }   // v0.84.2: newest COPIED first (the history view is pinned-first, not time order)   // v0.0.8 novel formatter
     private val host = object : JabraHost {
         override fun typeText(s: String) { this@MgbIme.typeText(s) }
         override fun commitWord() { this@MgbIme.commitWord() }

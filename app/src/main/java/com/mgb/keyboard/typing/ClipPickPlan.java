@@ -15,8 +15,9 @@ public final class ClipPickPlan {
 
     public static final int F_ALL = 0, F_LONG = 1, F_SHORT = 2, F_BANGLA = 3, F_HTML = 4;
     public static final String[] F_NAMES = { "All", "Long", "Short", "Bangla", "HTML" };
-    public static final int S_NEWEST = 0, S_LONGEST = 1;
-    public static final String[] S_NAMES = { "Newest", "Longest" };
+    // v0.84.2: Oldest added. Saved pref values stay: 0 = Newest, 1 = Longest (as before), 2 = Oldest (new). Tap order: Newest, Oldest, Longest.
+    public static final int S_NEWEST = 0, S_LONGEST = 1, S_OLDEST = 2;
+    public static final String[] S_NAMES = { "Newest", "Longest", "Oldest" };
 
     /** A clip this long (characters) counts as a chapter-size text. */
     public static final int LONG_MIN = 300;
@@ -59,7 +60,35 @@ public final class ClipPickPlan {
     public static int sanitizeFilter(int f) { return f < 0 || f >= F_NAMES.length ? F_ALL : f; }
     public static int sanitizeSort(int s) { return s < 0 || s >= S_NAMES.length ? S_NEWEST : s; }
     public static int nextFilter(int f) { return (sanitizeFilter(f) + 1) % F_NAMES.length; }
-    public static int nextSort(int s) { return (sanitizeSort(s) + 1) % S_NAMES.length; }
+    public static int nextSort(int s) {
+        int c = sanitizeSort(s);
+        return c == S_NEWEST ? S_OLDEST : c == S_OLDEST ? S_LONGEST : S_NEWEST;
+    }
+
+    /**
+     * v0.84.2: order of the clipboard history by REAL copy time, newest first. made[i] = copy time of clip i (0 = unknown).
+     * Known times first (newest first, equal times keep their order), unknown ones after them in their old order
+     * (they are the old clips). No time known at all = the old order. The history list itself is "pinned first, then recent",
+     * which is NOT time order, so "Newest" / "Latest" were wrong whenever something was pinned.
+     */
+    public static int[] newestFirst(long[] made) {
+        int n = made == null ? 0 : made.length;
+        int[] r = new int[n];
+        for (int i = 0; i < n; i++) r[i] = i;
+        for (int i = 1; i < n; i++) {   // stable insertion sort
+            int v = r[i];
+            int j = i - 1;
+            while (j >= 0 && newer(made[v], made[r[j]])) { r[j + 1] = r[j]; j--; }
+            r[j + 1] = v;
+        }
+        return r;
+    }
+
+    private static boolean newer(long a, long b) {
+        if (a > 0 && b <= 0) return true;
+        if (a <= 0) return false;
+        return a > b;
+    }
 
     /** 12345 -> "12,345". */
     static String group(int n) {
@@ -172,6 +201,7 @@ public final class ClipPickPlan {
                 out.set(j + 1, x);
             }
         }
+        if (s == S_OLDEST) java.util.Collections.reverse(out);   // v0.84.2: the list is newest first, so reversed = oldest first (the cut below then keeps the OLDEST 40)
         if (out.size() > MAX_SHOWN) return new ArrayList<Entry>(out.subList(0, MAX_SHOWN));
         return out;
     }

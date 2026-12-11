@@ -49,7 +49,28 @@ public class ClipPickPlanTest {
 
         // ---- cycling
         ok(ClipPickPlan.nextFilter(0) == 1 && ClipPickPlan.nextFilter(4) == 0 && ClipPickPlan.nextFilter(-5) == 1, "filter cycles");
-        ok(ClipPickPlan.nextSort(0) == 1 && ClipPickPlan.nextSort(1) == 0, "sort cycles");
+        ok(ClipPickPlan.nextSort(0) == ClipPickPlan.S_OLDEST && ClipPickPlan.nextSort(ClipPickPlan.S_OLDEST) == ClipPickPlan.S_LONGEST && ClipPickPlan.nextSort(ClipPickPlan.S_LONGEST) == ClipPickPlan.S_NEWEST, "sort cycles Newest > Oldest > Longest");
+        ok(ClipPickPlan.S_NAMES[ClipPickPlan.S_OLDEST].equals("Oldest") && ClipPickPlan.S_NAMES[ClipPickPlan.S_LONGEST].equals("Longest") && ClipPickPlan.S_NAMES[ClipPickPlan.S_NEWEST].equals("Newest"), "sort names match their numbers");
+        {   // v0.84.2: Oldest = the newest-first list reversed; Latest tag stays on the newest; the cut keeps the oldest 40
+            List<ClipPickPlan.Entry> od = ClipPickPlan.plan(t, h, ClipPickPlan.F_ALL, ClipPickPlan.S_OLDEST);
+            List<ClipPickPlan.Entry> nw = ClipPickPlan.plan(t, h, ClipPickPlan.F_ALL, ClipPickPlan.S_NEWEST);
+            boolean rev = od.size() == nw.size() && od.size() > 1;
+            for (int i = 0; rev && i < od.size(); i++) rev = od.get(i).index == nw.get(od.size() - 1 - i).index;
+            ok(rev, "Oldest = Newest reversed");
+            ok(od.get(od.size() - 1).info().endsWith("Latest"), "Latest tag stays on the newest clip");
+            java.util.ArrayList<String> many = new java.util.ArrayList<String>();
+            for (int i = 0; i < 60; i++) many.add("clip number " + i);
+            List<ClipPickPlan.Entry> o40 = ClipPickPlan.plan(many, null, 0, ClipPickPlan.S_OLDEST);
+            ok(o40.size() == 40 && o40.get(0).index == 59 && o40.get(39).index == 20, "Oldest shows the 40 oldest, oldest first");
+            List<ClipPickPlan.Entry> n40 = ClipPickPlan.plan(many, null, 0, ClipPickPlan.S_NEWEST);
+            ok(n40.get(0).index == 0 && n40.get(39).index == 39, "Newest shows the 40 newest");
+            ok(ClipPickPlan.plan(t, h, 0, 2).size() == nw.size(), "Oldest keeps every clip");
+        }
+        // ---- newestFirst (copy time order)
+        ok(java.util.Arrays.equals(ClipPickPlan.newestFirst(new long[] { 0, 5, 9, 0, 5 }), new int[] { 2, 1, 4, 0, 3 }), "newestFirst: known times first, newest first, ties stable, unknown last");
+        ok(java.util.Arrays.equals(ClipPickPlan.newestFirst(new long[] { 3, 8, 1 }), new int[] { 1, 0, 2 }), "newestFirst: pinned-first list reordered by time");
+        ok(java.util.Arrays.equals(ClipPickPlan.newestFirst(new long[] { 0, 0, 0 }), new int[] { 0, 1, 2 }), "newestFirst: no times = old order");
+        ok(ClipPickPlan.newestFirst(null).length == 0 && ClipPickPlan.newestFirst(new long[0]).length == 0, "newestFirst: null / empty");
         ok(ClipPickPlan.sanitizeFilter(-1) == 0 && ClipPickPlan.sanitizeSort(7) == 0, "sanitize");
 
         // ---- labels
