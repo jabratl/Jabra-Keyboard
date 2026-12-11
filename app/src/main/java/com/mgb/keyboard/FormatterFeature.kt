@@ -350,6 +350,7 @@ class FormatterPanel(private val ctx: Context, private val host: JabraHost, priv
     private var pickedClip: String? = null
     private var pickedHtml: String? = null
     private var picking = false
+    private fun compactOn(): Boolean = try { prefs.bool("fmt_compact", true) } catch (_: Throwable) { true }   // v0.85.0: compact Formatter (pref fmt_compact, default ON; OFF = v0.84.2 look)
 
     private var selPreset: String
         get() = prefs.str("fmt_preset", "")
@@ -508,8 +509,11 @@ class FormatterPanel(private val ctx: Context, private val host: JabraHost, priv
 
         var below: View? = null
         if (picking) {
-            root.addView(stageHeader("Choose a clip", "Back") { picking = false; refresh(false) })
-            clipPicker(col)
+            if (compactOn()) clipPickerCompact(root, col)   // v0.85.0: one header row + fixed filter row, the list gets the room
+            else {
+                root.addView(stageHeader("Choose a clip", "Back") { picking = false; refresh(false) })
+                clipPicker(col)
+            }
         } else if (menu.isNotEmpty()) {
             val title = when (menu) { "preset" -> "Presets"; "scope" -> "Replace what?"; else -> "Copy / output" }
             root.addView(stageHeader(title, "Close") { menu = ""; refresh(false) })
@@ -541,8 +545,10 @@ class FormatterPanel(private val ctx: Context, private val host: JabraHost, priv
         root.addView(scroll)
         sv = scroll
         if (below != null) root.addView(below)
-        root.addView(sections())
-        root.addView(actions(s))
+        if (!(picking && compactOn())) {   // v0.85.0: choosing a clip needs neither the option row nor Insert / Copy (Back returns)
+            root.addView(sections())
+            root.addView(actions(s))
+        }
         status = ""   // a status line shows once (until the next tap)
         val y = savedY
         scroll.post { try { scroll.scrollTo(0, y) } catch (_: Throwable) { } }
@@ -652,7 +658,7 @@ class FormatterPanel(private val ctx: Context, private val host: JabraHost, priv
             Triple("clean", "Clean", FmtChanges.cleanSummary(o) + " \u00B7 " + (if (o["scene"] == "center") "scene " + (o["sceneText"] ?: "") else (o["scene"] ?: ""))),
             Triple("rules", "Rules", FmtChanges.rulesSummary(o)))
         for ((id, name, sum) in items) {
-            val b = btn(name, 1f, 44) { sec = if (sec == id) "" else id; menu = ""; focus = ""; status = ""; refresh(false) }
+            val b = btn(name, 1f, if (compactOn()) 40 else 44) { sec = if (sec == id) "" else id; menu = ""; focus = ""; status = ""; refresh(false) }   // v0.85.0: 40 when compact
             val sp = SpannableString(name + "\n" + sum)
             sp.setSpan(StyleSpan(Typeface.BOLD), 0, name.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             sp.setSpan(RelativeSizeSpan(0.82f), name.length + 1, sp.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -665,17 +671,18 @@ class FormatterPanel(private val ctx: Context, private val host: JabraHost, priv
 
     private fun actions(s: Src?): View {
         val r = row()
+        val ah = if (compactOn()) 38 else 42   // v0.85.0
         val srcKey = prefs.str("fmt_src", "text")
         val whole = srcKey != "clip" && (scopeAll() || s?.usedSel != true)
-        if (srcKey == "text") r.addView(btn((if (scopeAll()) "All" else "Selection") + " \u25BE", 0.9f, 42) { menu = if (menu == "scope") "" else "scope"; sec = ""; refresh(false) })
+        if (srcKey == "text") r.addView(btn((if (scopeAll()) "All" else "Selection") + " \u25BE", 0.9f, ah) { menu = if (menu == "scope") "" else "scope"; sec = ""; refresh(false) })
         val kind = "replaceText"
         val label = if (confirmOn(kind)) "Tap again to confirm" else if (srcKey == "clip") "Insert result" else if (whole) (if (scopeAll()) "Replace all" else "Replace field") else "Replace selection"
-        val go = btn(label, 2.2f, 42) { menu = ""; run(kind) }
+        val go = btn(label, 2.2f, ah) { menu = ""; run(kind) }
         paint(go, if (confirmOn(kind)) "#C0392B" else BLUE, WHITE)
         try { go.setTypeface(go.typeface, Typeface.BOLD); go.textSize = 13f } catch (_: Throwable) { }
         r.addView(go)
-        if (undoRes != null) { val u = btn("Undo", 0.8f, 42) { undo() }; paint(u, "#B45309", WHITE); r.addView(u) }
-        r.addView(btn("Copy \u25BE", 0.9f, 42) { menu = if (menu == "copy") "" else "copy"; sec = ""; refresh(false) })
+        if (undoRes != null) { val u = btn("Undo", 0.8f, ah) { undo() }; paint(u, "#B45309", WHITE); r.addView(u) }
+        r.addView(btn("Copy \u25BE", 0.9f, ah) { menu = if (menu == "copy") "" else "copy"; sec = ""; refresh(false) })
         return r
     }
 
@@ -932,6 +939,47 @@ class FormatterPanel(private val ctx: Context, private val host: JabraHost, priv
         for (e in shown) {
             val b = btn(e.head() + "\n" + e.info(), 1f, 54) { pickedClip = e.text; pickedHtml = list[e.index].second; picking = false; refresh(false) }
             try { b.isAllCaps = false; b.gravity = Gravity.START or Gravity.CENTER_VERTICAL; b.maxLines = 3; b.ellipsize = TextUtils.TruncateAt.END; b.textSize = 11f; b.setPadding(dp(8), 0, dp(8), 0) } catch (_: Throwable) { }
+            if (e.text == pickedClip) paint(b, GREEN, WHITE)
+            val rr = row()
+            rr.addView(b)
+            col.addView(rr)
+        }
+    }
+
+    /**
+     * v0.85.0: compact clip picker. Header row = "52 clips" + [Latest] [Sort: x] [Back]; fixed filter row (All / Long / Short / Bangla / HTML);
+     * only the clip rows scroll, each 2 lines high. Same prefs and same actions as the old picker (fmt_pick_f / fmt_pick_s).
+     */
+    private fun clipPickerCompact(root: LinearLayout, col: LinearLayout) {
+        val list = try { clips() } catch (_: Throwable) { emptyList() }
+        val texts = list.map { it.first }
+        val htmls = list.map { !it.second.isNullOrEmpty() }
+        val f = ClipPickPlan.sanitizeFilter(prefs.str("fmt_pick_f", "0").toIntOrNull() ?: 0)
+        val srt = ClipPickPlan.sanitizeSort(prefs.str("fmt_pick_s", "0").toIntOrNull() ?: 0)
+        val shown = ClipPickPlan.plan(texts, htmls, f, srt)
+        val h = row()
+        h.gravity = Gravity.CENTER_VERTICAL
+        val t = mkText(if (status.isNotEmpty()) status else ClipPickPlan.count(texts, htmls, ClipPickPlan.F_ALL).toString() + " clips", 12f, panelInk(), true)
+        t.maxLines = 1; t.ellipsize = TextUtils.TruncateAt.END
+        t.setPadding(dp(6), 0, dp(4), 0)
+        h.addView(t, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        h.addView(chip(if (pickedClip == null) "Latest \u2713" else "Latest", pickedClip == null) { pickedClip = null; pickedHtml = null; picking = false; refresh(false) })   // Latest = the system clipboard, as before
+        h.addView(chip("Sort: " + ClipPickPlan.S_NAMES[srt], false) { prefs.setStr("fmt_pick_s", ClipPickPlan.nextSort(srt).toString()); refresh(false) })
+        h.addView(chip("Back", true) { picking = false; refresh(false) })
+        root.addView(h)
+        val rf = row()
+        for (i in 0 until ClipPickPlan.F_NAMES.size) {
+            val c = btn(ClipPickPlan.F_NAMES[i] + " " + ClipPickPlan.count(texts, htmls, i), 1f, 30) { prefs.setStr("fmt_pick_f", i.toString()); refresh(false) }
+            c.textSize = 11f
+            if (i == f) paint(c, BLUE, WHITE)
+            rf.addView(c)
+        }
+        root.addView(rf)
+        if (list.isEmpty()) { col.addView(label("No saved clips yet. Turn on clipboard history and copy something.")); return }
+        if (shown.isEmpty()) { col.addView(label("No clip matches this filter. Tap All.")); return }
+        for (e in shown) {
+            val b = btn(e.head() + "\n" + e.info(), 1f, 44) { pickedClip = e.text; pickedHtml = list[e.index].second; picking = false; refresh(false) }
+            try { b.isAllCaps = false; b.gravity = Gravity.START or Gravity.CENTER_VERTICAL; b.maxLines = 2; b.ellipsize = TextUtils.TruncateAt.END; b.textSize = 11f; b.setPadding(dp(8), 0, dp(8), 0) } catch (_: Throwable) { }
             if (e.text == pickedClip) paint(b, GREEN, WHITE)
             val rr = row()
             rr.addView(b)

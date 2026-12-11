@@ -1,3 +1,15 @@
+v0.85.0 - NEW: Formatter "compact" look - the clip picker (Clip > choose another) shows many more clips
+- SEEN: owner screenshots of Formatter > Clip > choose another: header + "Tap a clip..." label + Latest / Sort row + filter row + the Para / Keep / Clean / Rules row + Insert / Copy row left room for only 2 clip rows.
+- WHAT (picker): ONE header row "52 clips" + [Latest] [Sort: Newest] [Back] (Latest = the system clipboard, a tick when it is the chosen source; Sort cycles Newest / Oldest / Longest), then ONE fixed filter row (All / Long / Short / Bangla / HTML with counts). Only the clip rows scroll, each 2 lines (was up to 3, 54 dp -> 44 dp). While choosing a clip the Para / Keep / Clean / Rules row and the Insert / Copy row are hidden (they do nothing there; Back returns).
+- WHAT (main screen): Para / Keep / Clean / Rules buttons 44 -> 40 dp, Replace / Copy row 42 -> 38 dp (a little more room for the preview).
+- SETTING: Settings > Tools > "Formatter: compact (clip picker + rows)" (pref fmt_compact, default ON). OFF = exactly v0.84.2.
+- NOT changed: formatting itself, presets, Text / Clip / HTML source, Result / Original, option sections (Para / Keep / Clean / Rules pages), menus (Presets / Scope / Copy), filters, sort logic, saved prefs fmt_pick_f / fmt_pick_s.
+- TESTED here: HelpPlan / SettingsIndex / ChangedPlan / SectionPlan tests, bracket balance of FormatterFeature.kt. Kotlin NOT compiled (no kotlinc), phone NOT tested.
+- UNKNOWN (phone): do the three chips fit next to "52 clips" on a narrow phone; is the 44 dp clip row easy to tap.
+- CHECK ON THE PHONE: Formatter > Clip > "Clip: latest >": about 5 clip rows visible, no Para / Keep / Insert rows; Latest = back to the system clipboard; Sort and filters change the list; Back returns to the preview. Settings switch OFF = old picker.
+- If the Kotlin build is red: FormatterFeature.kt, search "v0.85.0" (compactOn, clipPickerCompact, make(), actions()).
+- Code: PATCH FormatterFeature.kt, SettingsGroups.kt, typing/SettingsIndex.java, HelpPlan.java, SectionPlan.java, ChangedPlan.java, app/build.gradle.kts (0.85.0), CHANGELOG.txt.
+
 v0.84.2 - FIX: Formatter "Clip" list: Newest was not really newest, and there was no Oldest
 - SEEN: in Formatter > Clip > "tap to choose another" the Sort button only had Newest / Longest. Newest was also wrong when a clip was pinned.
 - CAUSE: the list came from the clipboard history view, which is "pinned clips first, then the rest" - not copy-time order. So pinned old clips showed on top and the "Latest" tag sat on the wrong clip. Oldest did not exist.

@@ -190,6 +190,7 @@ public final class SettingsIndex {
             case "edit_bar": return "The toolbar row above the letters (Aa, clipboard, select, copy...).";
             case "clip_on": return "Saves copied text in the clipboard history.";
             case "fmt_on": return "Shows the Aa novel formatter button.";
+            case "fmt_compact": return "Formatter compact look: the clip picker has one header row and fixed filters so more clips show; option and action rows are lower. OFF = old look.";   // v0.85.0
             case "fmt_float": return "Formatter: after Preview, the exact result floats over the screen and updates live. OFF = a small box inside the panel.";   // v0.45.7
             case "auto_pad_select": return "Cursor pad opens by itself when you select text. OFF = toolbar key only.";   // v0.75.0
             case "pad_delay": return "Cursor pad: auto-open delay - Instant / Short / Normal / Long.";   // v0.48.1
